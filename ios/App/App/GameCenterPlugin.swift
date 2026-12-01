@@ -20,7 +20,8 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin {
     private var answered = false // Game Center has said, one way or the other
 
     @objc func signIn(_ call: CAPPluginCall) {
-        DispatchQueue.main.async {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
             let player = GKLocalPlayer.local
             if player.isAuthenticated {
                 self.describe(player) { call.resolve($0) }
