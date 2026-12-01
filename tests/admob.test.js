@@ -6,7 +6,7 @@ const path = require('path');
 
 const { Store } = require(path.join(__dirname, '..', 'store.js'));
 globalThis.Store = Store;
-const { createAdMob, ADMOB_TEST_UNITS } = require(path.join(__dirname, '..', 'admob.js'));
+const { createAdMob, ADMOB_UNITS, ADMOB_TEST_UNITS } = require(path.join(__dirname, '..', 'admob.js'));
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -109,7 +109,7 @@ module.exports = {
     assert.strictEqual(plugin.calls.filter((c) => c === 'initialize').length, 1);
   },
 
-  async 'development builds use test ads; release builds without real units use none'() {
+  async 'development builds use test ads; App Store builds use the real ones'() {
     let seen = [];
     let plugin = fakePlugin();
     plugin.prepareInterstitial = async (o) => { seen.push(o); };
@@ -120,9 +120,13 @@ module.exports = {
     seen = [];
     plugin = fakePlugin();
     plugin.prepareInterstitial = async (o) => { seen.push(o); };
-    const { admob } = await warmedUp(plugin, { testing: false });
-    assert.deepStrictEqual(seen, [], 'the real unit IDs are still blank');
-    assert.strictEqual(admob.ready('interstitial'), false);
+    await warmedUp(plugin, { testing: false });
+    assert.strictEqual(seen[0].adId, ADMOB_UNITS.interstitial);
+    assert.strictEqual(seen[0].isTesting, false);
+    for (const id of Object.values(ADMOB_UNITS)) {
+      assert.match(id, /^ca-app-pub-\d{16}\/\d{10}$/, 'a real ad unit ID');
+      assert(!Object.values(ADMOB_TEST_UNITS).includes(id), 'not a test ID');
+    }
   },
 
   async 'an ad that will not load is tried again, waiting longer each time'() {

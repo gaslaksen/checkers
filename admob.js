@@ -11,12 +11,12 @@
 // both have been answered.
 
 // Ad unit IDs from the AdMob console (Apps → Chaos Checkers → Ad units).
-// Until they're filled in, a release build shows no ads at all. Development
-// builds always use Google's test ads, which are safe to tap: tapping your
-// own real ads can get an AdMob account closed.
+// Only App Store builds use them. Development builds always use Google's
+// test ads, which are safe to tap: tapping your own real ads can get an
+// AdMob account closed.
 const ADMOB_UNITS = {
-  interstitial: '',
-  rewarded: '',
+  interstitial: 'ca-app-pub-7601067842380449/6998728893', // "Between games"
+  rewarded: 'ca-app-pub-7601067842380449/7186431151', // "Reroll"
 };
 const ADMOB_TEST_UNITS = {
   interstitial: 'ca-app-pub-3940256099942544/4411468910',

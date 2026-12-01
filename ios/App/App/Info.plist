@@ -24,11 +24,9 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<!-- AdMob. This is Google's sample app ID, which only ever shows test ads:
-	     replace it with the app's own ID from AdMob before releasing (and the
-	     ad unit IDs in admob.js). -->
+	<!-- The app's ID in AdMob. The ad unit IDs are in admob.js. -->
 	<key>GADApplicationIdentifier</key>
-	<string>ca-app-pub-3940256099942544~1458002511</string>
+	<string>ca-app-pub-7601067842380449~6643505670</string>
 	<!-- Shown with Apple's "Allow tracking?" question. -->
 	<key>NSUserTrackingUsageDescription</key>
 	<string>This lets the ads you see be more relevant to you. You'll see the same number of ads either way.</string>

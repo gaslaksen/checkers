@@ -103,10 +103,10 @@ to reroll their power-up choices. Remove Ads, a one-time purchase, stops
 the between-games ads; rerolls stay available. The website has neither.
 
 - `admob.js` holds the ad unit IDs and `ios/App/App/Info.plist` holds the
-  AdMob app ID (`GADApplicationIdentifier`). Both are Google's test values
-  until they're replaced with the app's own from the AdMob console. Debug
-  builds always show test ads, and a release build shows no ads until the
-  real unit IDs are filled in.
+  AdMob app ID (`GADApplicationIdentifier`). Debug builds (a Run from
+  Xcode) always show Google's test ads; only App Store builds show real
+  ones. `app-ads.txt` lives in the separate gaslaksen.github.io repo,
+  because AdMob looks for it at the root of the developer website.
 - Before the first ad, Google's consent form appears where the law
   requires it, then Apple's "Allow tracking?" question (skipped after
   Remove Ads). Players the consent form applies to get Ad Privacy Choices
