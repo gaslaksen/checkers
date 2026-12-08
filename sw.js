@@ -1,7 +1,10 @@
 // Offline support: keep a copy of the game so it opens with no connection.
 // Network first, so a published update is picked up as soon as it's available.
+// Every file is checked with the server rather than taken from the browser's
+// own cache, which would otherwise keep serving the old one for a while
+// (the site says files may be kept ten minutes).
 
-const CACHE = 'super-checkers-v6';
+const CACHE = 'super-checkers-v7';
 const FILES = [
   './',
   'index.html',
@@ -24,7 +27,8 @@ const FILES = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()));
+  const fresh = FILES.map((file) => new Request(file, { cache: 'reload' }));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(fresh)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -40,8 +44,12 @@ self.addEventListener('fetch', (event) => {
   // Only our own files; the matchmaking service needs the real network.
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
 
+  // A page load can't be given options, so it's fetched again by address.
+  const checked = request.mode === 'navigate'
+    ? fetch(request.url, { cache: 'no-cache' })
+    : fetch(request, { cache: 'no-cache' });
   event.respondWith(
-    fetch(request)
+    checked
       .then((response) => {
         const copy = response.clone();
         caches.open(CACHE).then((cache) => cache.put(request, copy));
