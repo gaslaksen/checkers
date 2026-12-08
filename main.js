@@ -111,6 +111,7 @@
   // the square it was crowned on. kingsSeen is every king so far this game.
   const newKings = new Map();
   const kingsSeen = new Set();
+  let justCrowned = []; // squares where a piece became a king in this redraw
   let mode = 'local'; // 'local' (two players, one device) | 'bot' | 'online'
   let botLevel = 'normal'; // 'easy' | 'normal' | 'hard'
   let myColor = RED; // online: the color this device plays
@@ -1271,6 +1272,7 @@
     if (!kingsSeen.has(piece.id)) {
       kingsSeen.add(piece.id);
       newKings.set(piece.id, square);
+      justCrowned.push([r, c]);
     } else if (newKings.get(piece.id) !== square) {
       newKings.delete(piece.id);
     }
@@ -1340,6 +1342,30 @@
     maybeShowReward();
     renderPanel(RED);
     renderPanel(BLACK);
+    celebrateCrownings();
+  }
+
+  // Reaching the far row gets the same light show as the Crown power-up, a
+  // moment later, once the piece has slid there. The power-up plays its own
+  // straight after this redraw, so a king it made is skipped here.
+  function celebrateCrownings() {
+    if (!justCrowned.length) return;
+    const squares = justCrowned;
+    justCrowned = [];
+    const mine = session;
+    setTimeout(() => {
+      if (mine !== session) return;
+      for (const square of squares) {
+        if (crownedByPowerUp === `${square}`) continue;
+        crownBurst(square);
+        animate(elementAt(square), [
+          { transform: 'scale(1)', filter: 'brightness(1)' },
+          { transform: 'scale(1.3)', filter: 'brightness(2)', offset: 0.35 },
+          { transform: 'scale(1)', filter: 'brightness(1)' },
+        ], { duration: 520, easing: 'ease-out' });
+      }
+      crownedByPowerUp = null;
+    }, 180);
   }
 
   // A game that's finished, or one the other player has left, is just there
@@ -2286,6 +2312,20 @@
     ], { duration: 360, easing: 'ease-out' });
   }
 
+  // A golden pillar of light, a burst of stars and a jolt: a new king.
+  let crownedByPowerUp = null; // the square the Crown power-up just used, if any
+  function crownBurst(square) {
+    if (lessMotion()) return;
+    fx(square, 'circle', 1000, 'gold');
+    fx(square, 'pillar', 1300, 'gold');
+    fx(square, 'flare', 900, 'gold');
+    setTimeout(() => {
+      burst(square, { count: 22, kind: 'star', look: 'gold', size: 46, spread: 1.4 });
+      fx(square, 'wave', 800, 'gold');
+      shake(4);
+    }, 220);
+  }
+
   // The spell for a power-up, on top of the piece's own little animation.
   // Every one opens with a rune circle in its tier's colour.
   function spell(action, color) {
@@ -2337,13 +2377,7 @@
         burst(dest, { count: 10, look: tier, size: 14, spread: 0.7 });
         break;
       case 'crown':
-        fx(select, 'pillar', 1300, 'gold');
-        fx(select, 'flare', 900, 'gold');
-        setTimeout(() => {
-          burst(select, { count: 22, kind: 'star', look: 'gold', size: 46, spread: 1.4 });
-          fx(select, 'wave', 800, 'gold');
-          shake(4);
-        }, 220);
+        crownBurst(select);
         break;
       case 'revive':
         fx(select, 'pillar', 1300, tier);
@@ -2449,6 +2483,7 @@
         break;
 
       case 'crown':
+        crownedByPowerUp = `${select}`;
         animate(moved, [
           { transform: 'scale(1)', filter: 'brightness(1)' },
           { transform: 'scale(1.3)', filter: 'brightness(2)', offset: 0.35 },
