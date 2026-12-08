@@ -111,6 +111,7 @@
   let botLevel = 'normal'; // 'easy' | 'normal' | 'hard'
   let myColor = RED; // online: the color this device plays
   let isHost = false; // online: the host owns the game state
+  let onlineKind = 'friend'; // online: 'friend' (a code) or 'global' (a stranger), for the wording
   let netSession = 0; // bumped when leaving a connection so stale callbacks do nothing
   let pendingIntent = false; // online guest: waiting to hear back about a move
   let connectionLost = false; // online: the other player is gone
@@ -502,7 +503,7 @@
       return;
     }
     document.getElementById('confirm-sub').textContent = mode === 'online'
-      ? 'This game will end for you and your friend.'
+      ? `This game will end for you and ${theOther()}.`
       : 'This game will be lost.';
     confirmEl.hidden = false;
     document.getElementById('confirm-no').focus();
@@ -550,6 +551,7 @@
 
   function leaveOnline() {
     netSession++;
+    onlineKind = 'friend';
     connectionLost = false;
     metFriend = false;
     Net.sayGoodbye();
@@ -559,14 +561,20 @@
   // Both players' Game Center accounts face to face as an online game starts.
   // Each device sends its own with its first message (the host's start, the
   // guest's hello), and the versus screen shows once: rematches skip it.
-  // Without Game Center — everyone on the website — it's You and Friend.
+  // Without Game Center — everyone on the website — it's You and Friend (or
+  // Opponent, in Global Play).
   let metFriend = false;
 
   const yourPlayer = () => GameCenter.player() || { name: 'You', photo: null };
+  // Who's at the other end: "Friend · Black", "Your friend left the game."
+  const otherName = () => (onlineKind === 'global' ? 'Opponent' : 'Friend');
+  const theOther = () => `your ${otherName().toLowerCase()}`;
+  const TheOther = () => theOther()[0].toUpperCase() + theOther().slice(1);
 
   function meetFriend(them) {
     metFriend = true;
-    showVersus(yourPlayer(), trustedPlayer(them) || { name: 'Friend', photo: null }, game.shape);
+    const fallback = { name: otherName(), photo: null };
+    showVersus(yourPlayer(), trustedPlayer(them) || fallback, game.shape);
   }
 
   // The host's versus screen is up before the guest's hello arrives; when it
@@ -593,6 +601,12 @@
       },
       closed: () => {
         if (token !== netSession) return;
+        // In Global Play, someone who vanishes before the game starts is
+        // nobody to miss: carry on looking.
+        if (onlineKind === 'global' && gameEl.hidden && lastSearch) {
+          startSearching(lastSearch.board, lastSearch.size);
+          return;
+        }
         onDisconnected();
       },
     };
@@ -677,7 +691,9 @@
       return;
     }
     if (msg.type === 'react') {
-      showReaction(opponent(myColor), msg.emoji);
+      // Only the faces on the reaction buttons: anything else would let a
+      // stranger write whatever they liked on your screen.
+      if (ALL_REACTIONS.includes(msg.emoji)) showReaction(opponent(myColor), msg.emoji);
       return;
     }
     if (asHost) {
@@ -764,7 +780,7 @@
     netSession++;
     Net.disconnect();
     if (!wasPlaying) {
-      setNote(createStatusEl, 'Your friend disconnected.', true);
+      setNote(createStatusEl, `${TheOther()} disconnected.`, true);
       return;
     }
     // Mid-game there's no way to carry on, so say so and offer the menu.
@@ -777,7 +793,7 @@
     document.getElementById('result-tokens').innerHTML = '';
     document.getElementById('result-title').textContent = 'Disconnected';
     document.getElementById('result-sub').textContent =
-      'Your friend left the game or lost their connection.';
+      `${TheOther()} left the game or lost their connection.`;
     document.getElementById('play-again').hidden = true;
     resultEl.classList.add('lost');
     resultEl.hidden = false;
@@ -1307,7 +1323,7 @@
 
     let name = label(color);
     if (mode === 'bot') name = isHuman(color) ? 'You' : botName();
-    else if (mode === 'online') name = `${color === myColor ? 'You' : 'Friend'} · ${label(color)}`;
+    else if (mode === 'online') name = `${color === myColor ? 'You' : otherName()} · ${label(color)}`;
 
     // Reward track: one pip per step in the current cycle.
     const step = game.track[color];
@@ -1399,7 +1415,7 @@
       sub = botResultLine(lost);
     } else if (mode === 'online') {
       lost = winner !== myColor;
-      title = lost ? 'Friend wins!' : 'You win!';
+      title = lost ? `${otherName()} wins!` : 'You win!';
       sub = lost ? 'Better luck in the rematch.' : 'Nicely played.';
     } else {
       const loser = opponent(winner);
@@ -1456,48 +1472,111 @@
 
   // ---------- Global play ----------
 
-  // Playing a random person needs a matchmaking server, which doesn't exist
-  // yet. The menus are real: Classic or a random shape, then a size, then it
-  // searches. With no server the search can't find anyone, so after a moment
-  // it says so. startSearching is where the request will go.
+  // Playing someone you don't know. Pick a board, and findMatch (net.js)
+  // looks for someone else who picked the same one; then it's an online game
+  // like one with a friend. Whoever ends up hosting plays on the board they
+  // picked, so a random one stays a surprise for both until it starts.
   const globalStatusEl = document.getElementById('global-status');
   const cancelSearchBtn = document.getElementById('cancel-search');
-  const SEARCH_MS = 2500; // how long the stand-in search runs
+  const searchBotBtn = document.getElementById('search-bot');
+  const QUIET_MS = 30000; // nobody yet: offer the bot
+  const GIVE_UP_MS = 5 * 60000; // nobody at all: stop looking
   // The full board at each size. Random never picks one: that's Classic.
   const CLASSIC = { 8: 'full', 10: 'big' };
-  let searchTimer = null;
-  let searchShape = null; // the board this player would host, if matched
+  let searching = null; // { token, timers } while looking
+  let lastSearch = null; // { board, size }: the last thing looked for
+  let searchPaused = false; // stopped because the app went to the background
 
   const randomShape = (size) => {
     const ids = SHAPE_IDS.filter((id) => SHAPES[id].size === size && id !== CLASSIC[size]);
     return ids[Math.floor(Math.random() * ids.length)];
   };
+  const shapeFor = ({ board, size }) => (board === 'classic' ? CLASSIC[size] : randomShape(size));
 
   function startSearching(board, size) {
-    // Whoever ends up hosting plays on the board they picked, the same as
-    // Create Game. A random one stays a surprise until the match starts.
-    searchShape = board === 'classic' ? CLASSIC[size] : randomShape(size);
+    stopSearching();
+    leaveOnline();
+    const token = netSession;
+    lastSearch = { board, size };
+    searchPaused = false;
+    const shape = shapeFor(lastSearch);
+    searching = { token, timers: [] };
     document.getElementById('search-board').textContent =
       `${board === 'classic' ? 'Classic' : 'Random shape'} · ${size}×${size}`;
     cancelSearchBtn.textContent = 'Cancel';
+    searchBotBtn.hidden = true;
     menuPages.search.classList.add('searching'); // the circling checkers
     setNote(globalStatusEl, 'Looking for a player');
     showMenuPage('search');
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => {
-      searchTimer = null;
-      menuPages.search.classList.remove('searching');
-      menuEl.classList.remove('searching');
-      setNote(globalStatusEl, "Global play isn't ready yet. Check back soon!");
-      cancelSearchBtn.textContent = 'Back';
-    }, SEARCH_MS);
+
+    const after = (ms, fn) => searching.timers.push(setTimeout(() => {
+      if (searching && searching.token === token) fn();
+    }, ms));
+    after(QUIET_MS, () => {
+      setNote(globalStatusEl, "No one else is looking right now. Keep waiting, or play the bot.");
+      searchBotBtn.hidden = false;
+    });
+    after(GIVE_UP_MS, () => endSearch('No one turned up. Try again in a little while.'));
+
+    Net.findMatch(`${board}-${size}`, (asHost) => {
+      // Found someone. Everything's set before their first message arrives.
+      stopSearching();
+      setNote(globalStatusEl, 'Found a player!');
+      onlineKind = 'global';
+      isHost = asHost;
+      myColor = asHost ? RED : BLACK;
+      if (asHost) boardShape = shape;
+      return netEvents(token, asHost);
+    }).catch(() => {
+      if (token !== netSession) return;
+      endSearch("Couldn't reach the matchmaking service. Check your internet and try again.", true);
+    });
+  }
+
+  // Stops the search's clock and the circling checkers, not the connection.
+  function stopSearching() {
+    if (!searching) return;
+    searching.timers.forEach(clearTimeout);
+    searching = null;
+    menuPages.search.classList.remove('searching');
+    menuEl.classList.remove('searching');
+  }
+
+  function endSearch(text, isError = false) {
+    stopSearching();
+    leaveOnline();
+    setNote(globalStatusEl, text, isError);
+    cancelSearchBtn.textContent = 'Back';
+    searchBotBtn.hidden = false;
   }
 
   cancelSearchBtn.addEventListener('click', () => {
-    clearTimeout(searchTimer);
-    searchTimer = null;
-    menuPages.search.classList.remove('searching');
+    stopSearching();
+    leaveOnline();
+    searchPaused = false;
     showMenuPage('global');
+  });
+
+  // The bot, on the board you were looking for, while nobody's around.
+  searchBotBtn.addEventListener('click', () => {
+    stopSearching();
+    leaveOnline();
+    searchPaused = false;
+    startGame('bot', 'normal', shapeFor(lastSearch));
+  });
+
+  // A phone in a pocket shouldn't be matched with someone who then waits
+  // for a player who isn't there. Leaving the app stops the search, and
+  // coming back to the search screen starts it again.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (!searching) return;
+      stopSearching();
+      leaveOnline();
+      searchPaused = true;
+    } else if (searchPaused && !menuEl.hidden && !menuPages.search.hidden && lastSearch) {
+      startSearching(lastSearch.board, lastSearch.size);
+    }
   });
 
   // The board and size to search for, all on one screen: tap a choice in
@@ -1519,10 +1598,6 @@
     ).join('');
   }
 
-  // Not in the app until there's a matchmaking server: Apple turns away apps
-  // with features that only say "coming soon".
-  document.getElementById('open-global').hidden = IS_APP;
-
   document.getElementById('open-global').addEventListener('click', () => {
     renderGlobal();
     showMenuPage('global');
@@ -1539,8 +1614,8 @@
 
   // Both players' Game Center accounts, face to face, as a match begins.
   // Each is { name, photo }, where photo is an image URL, or nothing for
-  // their first letter instead. Matchmaking will call this when it finds
-  // someone; resolves once it's gone and the game can start.
+  // their first letter instead. Resolves once it's gone and the game can
+  // start.
   let versusId = 0;
 
   function showVersus(you, them, shape, ms = 2600) {
