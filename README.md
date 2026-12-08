@@ -13,6 +13,9 @@ Checkers where jumping pieces earns you abilities.
   code; the other joins with it. The two browsers connect directly to each
   other, so there's no server and nothing to install. Quick emoji reactions
   included.
+- **Global Play** — pick a board (Classic or a random shape, 8×8 or 10×10) and
+  get matched with someone else looking for the same one. After 30 seconds
+  with nobody around it offers the bot instead.
 
 **How to Play** on the menu explains the rules and every ability, and
 **Settings** turns the sound on or off. The game installs to a phone home
@@ -62,7 +65,7 @@ Plain HTML, CSS and JavaScript — no build step for the website. Open
 
 - `game.js` — the rules, with no reference to the page
 - `bot.js` — the computer opponent
-- `net.js` — online play
+- `net.js` — online play, and Global Play's matchmaking
 - `main.js` — screens, board and input
 - `sound.js` — sound effects, synthesized in code
 - `store.js` — settings and results remembered between visits
@@ -93,7 +96,20 @@ the Xcode project (`GameCenterPlugin.swift`, registered in
 `MainViewController.swift`). Their name and picture show on the versus
 screen at the start of an online game. It only works once the app exists
 in App Store Connect with Game Center turned on; until then, and on the
-website, players are shown as You and Friend.
+website, players are shown as You and Friend (Opponent in Global Play).
+
+### Global Play
+
+Matchmaking needs no server of ours. Everyone looking for the same board
+(for example Classic 8×8) asks the public PeerJS service for one shared
+name, the waiting room. The first to ask gets it and waits; the next is told
+it's taken, so they connect to whoever holds it, and the two play as host and
+guest, exactly like a game made with a code. The host then gives the name
+back for the next pair. Only one player waits per board at a time, so two
+people looking for the same board can't miss each other. Leaving the app or
+tab stops the search, and coming back to the search screen starts it again.
+The waiting-room names include a version (`gp1`), to change whenever the way
+players meet changes, so old and new copies of the game never meet.
 
 ### Ads and Remove Ads
 
@@ -126,5 +142,5 @@ node tests/run.js
 No dependencies — they run the rules engine and the bot directly and take
 about ten seconds. They cover the checkers rules, every ability, earning,
 choosing and rerolling rewards, the draw rule, the state copy that online
-play relies on, that the three bot difficulties stay in order, saving
+play relies on, Global Play's matchmaking, that the three bot difficulties stay in order, saving
 settings, how often ads may show, the AdMob connection, and Remove Ads.
