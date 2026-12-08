@@ -2184,6 +2184,154 @@
     }, 450);
   }
 
+  // ---- Spells: the flashier layer over the board (see .fx in style.css) ----
+
+  const fxEl = document.getElementById('fx');
+  const boardEl = document.querySelector('.board');
+  const lessMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  // One piece of an effect: a box the size of a square, placed like a piece,
+  // gone after `ms`. `look` picks its colour: a tier, 'gold' or 'ice'.
+  function fx(square, kind, ms = 1200, look = null) {
+    const el = document.createElement('div');
+    el.className = `fx-cell ${kind ? `fx-${kind}` : ''} ${look ? (TIER_NAME[look] ? `tier-${look}` : look) : ''}`;
+    el.style.transform = transformFor(square);
+    fxEl.appendChild(el);
+    setTimeout(() => el.remove(), ms);
+    return el;
+  }
+
+  // Particles flying out of a square. `rise` sends them upward instead of
+  // all around; `spread` is how far, in squares.
+  function burst(square, { count = 14, kind = '', look = null, spread = 1, rise = false, size = null, t = 800, char = '✦' } = {}) {
+    const cell = fx(square, null, t + 400, look);
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('i');
+      p.className = `fx-p ${kind}`;
+      if (kind === 'star') p.textContent = char;
+      const angle = rise
+        ? (-90 + (Math.random() - 0.5) * 80) * Math.PI / 180
+        : (i / count) * Math.PI * 2 + Math.random() * 0.6;
+      const dist = (70 + Math.random() * 70) * spread;
+      p.style.setProperty('--dx', (Math.cos(angle) * dist).toFixed(1));
+      p.style.setProperty('--dy', (Math.sin(angle) * dist).toFixed(1));
+      p.style.setProperty('--delay', `${Math.round(Math.random() * 120)}ms`);
+      p.style.setProperty('--t', `${Math.round(t * (0.75 + Math.random() * 0.5))}ms`);
+      if (kind === 'shard') p.style.setProperty('--spin', `${Math.round(angle * 180 / Math.PI + 90)}deg`);
+      if (size) p.style.setProperty('--fx-size', `${size * (0.7 + Math.random() * 0.6)}cqw`);
+      cell.appendChild(p);
+    }
+  }
+
+  // A fading copy of a piece where it was. `side` sends it sliding off.
+  function ghost(square, color, side = '') {
+    if (!square || !color) return;
+    const cell = fx(square, null, 700);
+    const el = document.createElement('i');
+    el.className = `fx-ghost ${color} ${side}`;
+    cell.appendChild(el);
+  }
+
+  // A line of light from one square's middle to another's.
+  function beam(from, to) {
+    const centre = ([r, c]) => {
+      const [dr, dc] = flipped ? [SIZE - 1 - r, SIZE - 1 - c] : [r, c];
+      return [(dc + 0.5) * 100 / SIZE, (dr + 0.5) * 100 / SIZE];
+    };
+    const [x1, y1] = centre(from);
+    const [x2, y2] = centre(to);
+    const el = document.createElement('div');
+    el.className = 'fx-beam';
+    el.style.left = `${x1}%`;
+    el.style.top = `${y1}%`;
+    el.style.width = `${Math.hypot(x2 - x1, y2 - y1)}%`;
+    el.style.transform = `rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
+    fxEl.appendChild(el);
+    setTimeout(() => el.remove(), 800);
+  }
+
+  // The whole board jolts, for the biggest spells.
+  function shake(strength = 4) {
+    boardEl.animate?.([
+      { transform: 'translate(0, 0)' },
+      { transform: `translate(${-strength}px, ${strength / 2}px)` },
+      { transform: `translate(${strength}px, ${-strength / 2}px)` },
+      { transform: `translate(${-strength / 2}px, 0)` },
+      { transform: 'translate(0, 0)' },
+    ], { duration: 360, easing: 'ease-out' });
+  }
+
+  // The spell for a power-up, on top of the piece's own little animation.
+  // Every one opens with a rune circle in its tier's colour.
+  function spell(action, color) {
+    if (lessMotion()) return;
+    const { ability, select, dest } = action;
+    const tier = tierOf(ability);
+    const at = dest || select;
+    fx(at, 'circle', 1000, tier);
+    switch (ability) {
+      case 'sidestep':
+      case 'retreat':
+        ghost(select, color);
+        burst(select, { count: 8, kind: 'dust', spread: 0.6, t: 600 });
+        burst(dest, { count: 8, look: tier, size: 14, spread: 0.7 });
+        break;
+      case 'extraStep': {
+        const mid = middleSquare(select, dest);
+        ghost(select, color);
+        if (mid) setTimeout(() => ghost(mid, color), DISPLAY_MS);
+        burst(dest, { count: 10, look: tier, size: 14, spread: 0.8 });
+        break;
+      }
+      case 'push':
+        fx(select, 'wave', 800, tier);
+        burst(dest, { count: 12, kind: 'dust', spread: 0.8, t: 700 });
+        shake(2);
+        break;
+      case 'splitMove':
+        ghost(dest, color, 'left');
+        ghost(dest, color, 'right');
+        burst(dest, { count: 12, look: tier, size: 14 });
+        break;
+      case 'shield':
+        fx(select, 'dome', 900, 'ice');
+        fx(select, 'flare', 900, 'ice');
+        burst(select, { count: 14, kind: 'star', look: 'ice', size: 40, spread: 0.9 });
+        break;
+      case 'freeze':
+        fx(select, 'wave', 800, 'ice');
+        fx(select, 'flare', 900, 'ice');
+        burst(select, { count: 18, kind: 'shard', look: 'ice', size: 24, spread: 1.1 });
+        burst(select, { count: 6, kind: 'star', look: 'ice', size: 36, spread: 0.5, char: '❄' });
+        break;
+      case 'swap':
+        fx(select, 'portal', 900, tier);
+        fx(dest, 'portal', 900, tier);
+        beam(select, dest);
+        burst(select, { count: 10, look: tier, size: 14, spread: 0.7 });
+        burst(dest, { count: 10, look: tier, size: 14, spread: 0.7 });
+        break;
+      case 'crown':
+        fx(select, 'pillar', 1300, 'gold');
+        fx(select, 'flare', 900, 'gold');
+        setTimeout(() => {
+          burst(select, { count: 22, kind: 'star', look: 'gold', size: 46, spread: 1.4 });
+          fx(select, 'wave', 800, 'gold');
+          shake(4);
+        }, 220);
+        break;
+      case 'revive':
+        fx(select, 'pillar', 1300, tier);
+        setTimeout(() => {
+          fx(select, 'halo', 1300, 'gold');
+          fx(select, 'flare', 900, 'gold');
+          burst(select, { count: 18, kind: 'star', look: 'gold', size: 36, rise: true, spread: 1.6, t: 1100 });
+          shake(3);
+        }, 250);
+        break;
+    }
+  }
+
   // The empty square an Extra Step passes through: one diagonal step from
   // where it started, and one more to where it ends up.
   function middleSquare([sr, sc], [dr, dc]) {
@@ -2199,6 +2347,10 @@
   function abilityEffect(action) {
     const { ability, select, dest } = action;
     const moved = dest ? elementAt(dest) : elementAt(select);
+    const at = dest || select;
+    // Whose piece did it: the one now on the square (for Freeze and Push,
+    // the enemy's, which is the piece the spell lands on).
+    spell(action, at && game.board[at[0]][at[1]] ? game.board[at[0]][at[1]].color : null);
     switch (ability) {
       case 'sidestep':
         animate(moved, [
