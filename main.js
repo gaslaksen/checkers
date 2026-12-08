@@ -2378,7 +2378,7 @@
     const tier = tierOf(ability);
     const at = dest || select;
     // The dashes have their trail instead, and Push puts it round the pusher.
-    if (!['sidestep', 'extraStep', 'push'].includes(ability)) fx(at, 'circle', 1000, tier);
+    if (!['sidestep', 'extraStep', 'retreat', 'push'].includes(ability)) fx(at, 'circle', 1000, tier);
     switch (ability) {
       case 'sidestep': // two squares sideways, through the one between
         dash([select, [select[0], (select[1] + dest[1]) / 2], dest], color, 110);
@@ -2390,10 +2390,9 @@
         burst(select, { count: 8, kind: 'dust', spread: 0.6, t: 600 });
         break;
       }
-      case 'retreat':
-        ghost(select, color);
+      case 'retreat': // one square diagonally backward
+        dash([select, dest], color, 160);
         burst(select, { count: 8, kind: 'dust', spread: 0.6, t: 600 });
-        burst(dest, { count: 8, look: tier, size: 14, spread: 0.7 });
         break;
       case 'push': {
         // The piece doing the pushing is on the far side of the one pushed.
