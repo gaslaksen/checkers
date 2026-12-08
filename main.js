@@ -1302,22 +1302,26 @@
     renderPanel(BLACK);
   }
 
+  // A game that's finished, or one the other player has left, is just there
+  // to look at: nobody's turn, and nothing to tap.
+  const stopped = () => game.over || connectionLost;
+
   function renderStatus() {
     const color = game.drawn ? 'draw' : game.winner || game.turn;
     let text = `${label(game.turn)} to move`;
     if (game.winner) text = `${label(game.winner)} wins!`;
     else if (game.drawn) text = 'Draw!';
-    const html = `<span class="swatch ${color}"></span><span>${text}</span>`;
+    else if (connectionLost) text = 'Disconnected';
+    const swatch = connectionLost && !game.over ? '' : `<span class="swatch ${color}"></span>`;
+    const html = `${swatch}<span>${text}</span>`;
     for (const el of statusEls) el.innerHTML = html;
-    // Once the game is over there's nothing to react to — the board is just
-    // there to look at.
-    for (const btn of document.querySelectorAll('.react-toggle')) btn.disabled = game.over;
-    if (game.over) reactionsEl.hidden = true;
+    for (const btn of document.querySelectorAll('.react-toggle')) btn.disabled = stopped();
+    if (stopped()) reactionsEl.hidden = true;
   }
 
   function renderPanel(color) {
     const panel = panelEls[color];
-    const myTurn = !game.over && game.turn === color;
+    const myTurn = !stopped() && game.turn === color;
     const controllable = myTurn && isHuman(color);
     panel.classList.toggle('active', myTurn);
 
@@ -1394,7 +1398,7 @@
         </div>
       </div>
       <div class="abilities">${buttons.join('')}
-        <button type="button" class="slot help" title="What do these do?" aria-label="Ability guide" ${game.over ? 'disabled' : ''}>?</button>
+        <button type="button" class="slot help" title="What do these do?" aria-label="Ability guide" ${stopped() ? 'disabled' : ''}>?</button>
       </div>
       <div class="panel-line">${line}</div>`;
   }
