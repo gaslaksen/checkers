@@ -2283,12 +2283,56 @@
     cell.appendChild(el);
   }
 
+  // Where a square's middle is on screen, as percentages across and down
+  // the board.
+  const centre = ([r, c]) => {
+    const [dr, dc] = flipped ? [SIZE - 1 - r, SIZE - 1 - c] : [r, c];
+    return [(dc + 0.5) * 100 / SIZE, (dr + 0.5) * 100 / SIZE];
+  };
+
+  // A bar from one square's middle to another's, for beams and trails.
+  function bar(className, from, to, ms, delay = 0) {
+    const [x1, y1] = centre(from);
+    const [x2, y2] = centre(to);
+    const el = document.createElement('div');
+    el.className = className;
+    el.style.left = `${x1}%`;
+    el.style.top = `${y1}%`;
+    el.style.width = `${Math.hypot(x2 - x1, y2 - y1)}%`;
+    el.style.transform = `rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
+    el.style.animationDelay = `${delay}ms`;
+    fxEl.appendChild(el);
+    setTimeout(() => el.remove(), ms + delay);
+    return el;
+  }
+
+  // A piece dashing along a path: a streak of its colour behind it, with
+  // fading copies of it strung along the way.
+  function dash(path, color, stepMs) {
+    if (!color) return;
+    path.slice(1).forEach((to, i) => {
+      const from = path[i];
+      const delay = i * stepMs;
+      bar(`fx-streak ${color}`, from, to, 520, delay);
+      for (const f of [0, 0.35, 0.7]) {
+        setTimeout(() => {
+          const [r1, c1] = from;
+          const [r2, c2] = to;
+          ghost([r1 + (r2 - r1) * f, c1 + (c2 - c1) * f], color, 'dash');
+        }, delay + f * stepMs);
+      }
+    });
+  }
+
+  // A shockwave thrown from one square at the next: a bright arc that flies
+  // across and spreads.
+  function blast(from, to) {
+    const el = bar('fx-blast', from, to, 600);
+    el.style.width = `${100 / SIZE}%`; // one square's travel, set in the CSS
+  }
+
   // A line of light from one square's middle to another's.
   function beam(from, to) {
-    const centre = ([r, c]) => {
-      const [dr, dc] = flipped ? [SIZE - 1 - r, SIZE - 1 - c] : [r, c];
-      return [(dc + 0.5) * 100 / SIZE, (dr + 0.5) * 100 / SIZE];
-    };
     const [x1, y1] = centre(from);
     const [x2, y2] = centre(to);
     const el = document.createElement('div');
@@ -2333,26 +2377,36 @@
     const { ability, select, dest } = action;
     const tier = tierOf(ability);
     const at = dest || select;
-    fx(at, 'circle', 1000, tier);
+    // The dashes have their trail instead, and Push puts it round the pusher.
+    if (!['sidestep', 'extraStep', 'push'].includes(ability)) fx(at, 'circle', 1000, tier);
     switch (ability) {
-      case 'sidestep':
+      case 'sidestep': // two squares sideways, through the one between
+        dash([select, [select[0], (select[1] + dest[1]) / 2], dest], color, 110);
+        burst(select, { count: 8, kind: 'dust', spread: 0.6, t: 600 });
+        break;
+      case 'extraStep': {
+        const mid = middleSquare(select, dest);
+        dash(mid ? [select, mid, dest] : [select, dest], color, DISPLAY_MS);
+        burst(select, { count: 8, kind: 'dust', spread: 0.6, t: 600 });
+        break;
+      }
       case 'retreat':
         ghost(select, color);
         burst(select, { count: 8, kind: 'dust', spread: 0.6, t: 600 });
         burst(dest, { count: 8, look: tier, size: 14, spread: 0.7 });
         break;
-      case 'extraStep': {
-        const mid = middleSquare(select, dest);
-        ghost(select, color);
-        if (mid) setTimeout(() => ghost(mid, color), DISPLAY_MS);
-        burst(dest, { count: 10, look: tier, size: 14, spread: 0.8 });
+      case 'push': {
+        // The piece doing the pushing is on the far side of the one pushed.
+        const pusher = [2 * select[0] - dest[0], 2 * select[1] - dest[1]];
+        fx(pusher, 'circle', 1000, tier);
+        fx(pusher, 'wave', 800, tier);
+        blast(pusher, select);
+        setTimeout(() => {
+          burst(dest, { count: 12, kind: 'dust', spread: 0.8, t: 700 });
+          shake(2);
+        }, 120);
         break;
       }
-      case 'push':
-        fx(select, 'wave', 800, tier);
-        burst(dest, { count: 12, kind: 'dust', spread: 0.8, t: 700 });
-        shake(2);
-        break;
       case 'splitMove':
         ghost(dest, color, 'left');
         ghost(dest, color, 'right');

@@ -724,6 +724,68 @@ a.menu-back {
 @keyframes ghost-left { to { opacity: 0; transform: translateX(-55%) scale(0.9); filter: blur(2px); } }
 @keyframes ghost-right { to { opacity: 0; transform: translateX(55%) scale(0.9); filter: blur(2px); } }
 
+/* A dash (Sidestep, Extra Step): a streak of the piece's colour that shoots
+   out behind it and then trails away, with fading copies of the piece. */
+.fx-streak {
+  position: absolute;
+  height: calc(56% / var(--n, 8));
+  margin-top: calc(-28% / var(--n, 8));
+  transform-origin: 0 50%;
+  border-radius: 999px;
+  --streak: rgba(240, 113, 95, 0.85);
+  background: linear-gradient(90deg, transparent, var(--streak) 70%, rgba(255, 255, 255, 0.9));
+  filter: blur(1.5px) drop-shadow(0 0 6px var(--streak));
+  animation: streak 520ms ease-out forwards;
+}
+.fx-streak.black { --streak: rgba(170, 170, 185, 0.85); }
+/* Speed lines above and below. */
+.fx-streak::before,
+.fx-streak::after {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #fff);
+}
+.fx-streak::before { top: -18%; left: 30%; }
+.fx-streak::after { bottom: -18%; }
+@keyframes streak {
+  0% { clip-path: inset(0 100% 0 0); opacity: 1; }
+  35% { clip-path: inset(0 0 0 0); opacity: 1; }
+  100% { clip-path: inset(0 0 0 100%); opacity: 0.2; }
+}
+.fx-ghost.dash { opacity: 0.55; animation: ghost-dash 380ms ease-out forwards; }
+@keyframes ghost-dash { to { opacity: 0; transform: scale(0.85); } }
+
+/* Push: a bright arc thrown from the pusher across to the piece it shoves. */
+.fx-blast {
+  position: absolute;
+  height: calc(100% / var(--n, 8));
+  margin-top: calc(-50% / var(--n, 8));
+  transform-origin: 0 50%;
+  color: var(--common);
+}
+.fx-blast::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -40%;
+  width: 80%;
+  height: 100%;
+  border-radius: 50%;
+  border-right: 7px solid #fff;
+  box-shadow: 8px 0 12px -4px currentColor;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 6px currentColor);
+  animation: blast 450ms ease-out forwards;
+}
+@keyframes blast {
+  0% { opacity: 0; transform: translateX(0) scale(0.5, 0.6); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(180%) scale(1.1, 1.5); }
+}
+
 /* A line of light between two squares (Swap). */
 .fx-beam {
   position: absolute;
