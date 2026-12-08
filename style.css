@@ -933,7 +933,7 @@ a.menu-back {
   .slot-name { display: inline; }
 }
 
-.slot[data-ability]:disabled { opacity: 0.45; cursor: default; }
+.slot[data-ability]:disabled { opacity: 0.6; cursor: default; }
 
 /* Greyed out once the game is over and you're only looking at the board. */
 .react-toggle:disabled,
@@ -948,28 +948,64 @@ a.menu-back {
   box-shadow: 0 0 0 2px currentColor;
 }
 
-/* Power-ups you can use right now glow in their tier's colour: Rare ones
-   pulse, and an Epic one has light running round its edge. */
-.slot[data-ability] { position: relative; overflow: hidden; }
-.slot.tier-rare[data-ability]:not(:disabled) {
-  animation: slot-pulse 1.8s ease-in-out infinite;
+/* Power-ups glow in their tier's colour the whole time you hold them:
+   Common ones softly, Rare ones in a blue pulse, and an Epic one with light
+   running round its edge. The panel is redrawn often, so each button is
+   given --phase, how far into the pulse it should already be, and the
+   glow carries on smoothly instead of starting over. */
+.slot[data-ability] {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
 }
+.slot[data-ability],
+.slot[data-ability]::before,
+.slot[data-ability]::after { animation-delay: var(--phase, 0ms) !important; }
+
+.slot.tier-common[data-ability] { animation: slot-pulse-common 2.4s ease-in-out infinite; }
+@keyframes slot-pulse-common {
+  50% {
+    border-color: #fff;
+    box-shadow: 0 0 14px 2px rgba(225, 228, 235, 0.9), inset 0 0 8px rgba(255, 255, 255, 0.25);
+  }
+}
+/* A light sweeping across a Common one now and then. */
+.slot.tier-common[data-ability]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.25) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: slot-sheen 3.6s ease-in-out infinite;
+}
+@keyframes slot-sheen {
+  0%, 60% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+.slot.tier-rare[data-ability] { animation: slot-pulse 1.8s ease-in-out infinite; }
 @keyframes slot-pulse {
-  50% { box-shadow: 0 0 10px 1px currentColor, inset 0 0 8px rgba(90, 169, 255, 0.35); }
+  50% { box-shadow: 0 0 14px 2px var(--rare), inset 0 0 10px rgba(90, 169, 255, 0.45); }
 }
-.slot.tier-epic[data-ability]:not(:disabled) {
+
+.slot.tier-epic[data-ability] {
   border-color: transparent;
-  box-shadow: 0 0 12px rgba(192, 132, 252, 0.55);
+  animation: slot-pulse-epic 1.8s ease-in-out infinite;
 }
-.slot.tier-epic[data-ability]:not(:disabled)::before {
+@keyframes slot-pulse-epic {
+  0%, 100% { box-shadow: 0 0 8px rgba(192, 132, 252, 0.5); }
+  50% { box-shadow: 0 0 18px 3px rgba(192, 132, 252, 0.9); }
+}
+.slot.tier-epic[data-ability]::before {
   content: "";
   position: absolute;
   inset: -50%;
-  z-index: -1;
+  z-index: -2;
   background: conic-gradient(var(--epic), var(--gold), var(--epic) 40%, transparent 55%, var(--epic) 80%, var(--gold));
   animation: slot-edge 2.4s linear infinite;
 }
-.slot.tier-epic[data-ability]:not(:disabled)::after {
+.slot.tier-epic[data-ability]::after {
   content: "";
   position: absolute;
   inset: 2px;
@@ -977,25 +1013,14 @@ a.menu-back {
   border-radius: 7px;
   background: #2c2d33;
 }
-.slot.tier-epic[data-ability] { isolation: isolate; }
 @keyframes slot-edge { to { transform: rotate(360deg); } }
-/* A light sweeping across a Common one now and then. */
-.slot.tier-common[data-ability]:not(:disabled)::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.22) 50%, transparent 65%);
-  transform: translateX(-100%);
-  animation: slot-sheen 3.5s ease-in-out infinite;
-}
-@keyframes slot-sheen {
-  0%, 60% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
-}
-.slot.active { animation: slot-active 0.9s ease-in-out infinite !important; }
+
+/* The one you've picked pulses hard. */
+.slot.active[data-ability] { animation: slot-active 0.9s ease-in-out infinite !important; }
 @keyframes slot-active {
-  50% { box-shadow: 0 0 0 2px currentColor, 0 0 16px 2px currentColor; }
+  50% { box-shadow: 0 0 0 2px currentColor, 0 0 18px 3px currentColor; }
 }
+
 
 .slot.help {
   flex: 0 0 auto;

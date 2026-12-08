@@ -1367,6 +1367,9 @@
       for (let i = 0; i < TIER_LIMITS[tier]; i++) slots.push({ tier, ability: mine[i] || null });
     }
 
+    // How far into their glow the buttons already are (see .slot in
+    // style.css): the same clock for every redraw, so it never restarts.
+    const phase = -Math.round(performance.now() % 252000);
     const buttons = slots.map(({ tier, ability }) => {
       if (!ability) {
         return `<span class="slot empty tier-${tier}" title="Empty ${TIER_NAME[tier]} slot"></span>`;
@@ -1374,7 +1377,8 @@
       const info = ABILITY_INFO[ability];
       const usable = controllable && game.abilityActions(ability).length > 0;
       return `<button type="button" class="slot tier-${tier}${activeAbility === ability ? ' active' : ''}"
-        data-ability="${ability}" title="${info.name}: ${info.help}" ${usable ? '' : 'disabled'}>
+        data-ability="${ability}" title="${info.name}: ${info.help}" ${usable ? '' : 'disabled'}
+        style="--phase: ${phase}ms">
         <span class="slot-icon icon-${ability}" aria-hidden="true">${info.icon}</span>
         <span class="slot-name">${info.name}</span></button>`;
     });
