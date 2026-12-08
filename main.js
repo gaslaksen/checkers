@@ -554,6 +554,7 @@
     onlineKind = 'friend';
     connectionLost = false;
     metFriend = false;
+    theirPlayer = null;
     Net.sayGoodbye();
     Net.disconnect();
   }
@@ -564,24 +565,42 @@
   // Without Game Center — everyone on the website — it's You and Friend (or
   // Opponent, in Global Play).
   let metFriend = false;
+  let theirPlayer = null; // their Game Center { name, photo }, once it arrives
 
   const yourPlayer = () => GameCenter.player() || { name: 'You', photo: null };
   // Who's at the other end: "Friend · Black", "Your friend left the game."
   const otherName = () => (onlineKind === 'global' ? 'Opponent' : 'Friend');
   const theOther = () => `your ${otherName().toLowerCase()}`;
   const TheOther = () => theOther()[0].toUpperCase() + theOther().slice(1);
+  // A panel's name in an online game: each player's Game Center name, with
+  // the colour dot beside it saying who's who; without one, "You · Red" or
+  // "Friend · Black".
+  // Names come from other people's devices, so they're shown as text, never
+  // as part of the page.
+  const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+  function onlineName(color) {
+    const mine = color === myColor;
+    const player = mine ? GameCenter.player() : theirPlayer;
+    if (player) return escapeHtml(player.name);
+    return `${mine ? 'You' : otherName()} · ${label(color)}`;
+  }
 
   function meetFriend(them) {
     metFriend = true;
-    const fallback = { name: otherName(), photo: null };
-    showVersus(yourPlayer(), trustedPlayer(them) || fallback, game.shape);
+    theirPlayer = trustedPlayer(them);
+    showVersus(yourPlayer(), theirPlayer || { name: otherName(), photo: null }, game.shape);
+    render(); // their name on their panel
   }
 
   // The host's versus screen is up before the guest's hello arrives; when it
   // does, their side fills in.
   function friendArrived(them) {
     const player = trustedPlayer(them);
-    if (player) fillVersus('them', player);
+    if (!player) return;
+    theirPlayer = player;
+    fillVersus('them', player);
+    render();
   }
 
   // Handlers for one connection; `token` guards against a stale one.
@@ -1327,7 +1346,7 @@
 
     let name = label(color);
     if (mode === 'bot') name = isHuman(color) ? 'You' : botName();
-    else if (mode === 'online') name = `${color === myColor ? 'You' : otherName()} · ${label(color)}`;
+    else if (mode === 'online') name = onlineName(color);
 
     // Reward track: one pip per step in the current cycle.
     const step = game.track[color];
@@ -1419,7 +1438,7 @@
       sub = botResultLine(lost);
     } else if (mode === 'online') {
       lost = winner !== myColor;
-      title = lost ? `${otherName()} wins!` : 'You win!';
+      title = lost ? `${theirPlayer ? theirPlayer.name : otherName()} wins!` : 'You win!';
       sub = lost ? 'Better luck in the rematch.' : 'Nicely played.';
     } else {
       const loser = opponent(winner);

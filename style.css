@@ -535,7 +535,14 @@ a.menu-back {
   font-weight: 600;
 }
 
-.panel-name { margin-right: auto; }
+/* A long name ends in "…" rather than pushing everything else around. */
+.panel-name {
+  margin-right: auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 
 .comeback {
   font-size: 0.75rem;
@@ -937,7 +944,7 @@ a.menu-back {
   background: radial-gradient(ellipse at 50% 40%, #26282e, var(--bg) 70%);
 }
 
-/* Lined up by the top, so a long name wrapping can't lift its picture. */
+/* Lined up by the top. */
 .versus-row { display: flex; align-items: flex-start; gap: 10px; }
 
 .versus-player {
@@ -961,8 +968,16 @@ a.menu-back {
 }
 .versus-player.them .versus-avatar { border-color: var(--red-hi); }
 
-/* Game Center names run up to about fifteen characters; anything longer wraps. */
-.versus-name { font-size: 0.9rem; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
+/* Game Center names run up to about fifteen characters; anything longer ends in "…". */
+.versus-name {
+  max-width: 100%;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .versus-vs {
   margin-top: 21px; /* level with the middle of the pictures */
   font-size: 2rem;

@@ -94,7 +94,7 @@ web file. `scripts/draw-icons.html` draws the app icon and launch image.
 Game Center signs players in when the app opens, through a small plugin in
 the Xcode project (`GameCenterPlugin.swift`, registered in
 `MainViewController.swift`). Their name and picture show on the versus
-screen at the start of an online game. It only works once the app exists
+screen at the start of an online game, and on their side of the board during it. It only works once the app exists
 in App Store Connect with Game Center turned on; until then, and on the
 website, players are shown as You and Friend (Opponent in Global Play).
 
