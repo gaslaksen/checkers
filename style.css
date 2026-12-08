@@ -483,13 +483,13 @@ a.menu-back {
   transition: opacity 300ms ease;
 }
 
-/* A king glows faintly gold. */
+/* A newly crowned king glows gold until it next moves. */
 .piece::before {
   inset: 4%;
   z-index: -1;
   background: radial-gradient(circle, rgba(244, 207, 94, 0.55) 40%, rgba(244, 207, 94, 0) 70%);
 }
-.piece.king::before {
+.piece.new-king::before {
   opacity: 1;
   animation: king-glow 2.6s ease-in-out infinite;
 }
@@ -791,7 +791,7 @@ a.menu-back {
    no spells, and auras that stay still. */
 @media (prefers-reduced-motion: reduce) {
   .fx { display: none; }
-  .piece.king::before,
+  .piece.new-king::before,
   .piece.shielded::after,
   .piece.frozen .disc,
   .slot[data-ability],

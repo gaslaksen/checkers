@@ -107,6 +107,10 @@
 
   const squareEls = [];
   const pieceEls = new Map(); // piece id -> element
+  // A piece that's just been crowned glows until it next moves: piece id ->
+  // the square it was crowned on. kingsSeen is every king so far this game.
+  const newKings = new Map();
+  const kingsSeen = new Set();
   let mode = 'local'; // 'local' (two players, one device) | 'bot' | 'online'
   let botLevel = 'normal'; // 'easy' | 'normal' | 'hard'
   let myColor = RED; // online: the color this device plays
@@ -459,6 +463,8 @@
     lastPath = [];
     piecesEl.innerHTML = '';
     pieceEls.clear();
+    kingsSeen.clear();
+    newKings.clear();
     message = null;
     messageQueue.length = 0;
     hideResult();
@@ -1257,6 +1263,20 @@
 
   // ---------- Rendering ----------
 
+  // Whether a king should still glow: yes from when it's crowned until it
+  // leaves that square.
+  function newKing(piece, r, c) {
+    if (!piece.king) return false;
+    const square = `${r},${c}`;
+    if (!kingsSeen.has(piece.id)) {
+      kingsSeen.add(piece.id);
+      newKings.set(piece.id, square);
+    } else if (newKings.get(piece.id) !== square) {
+      newKings.delete(piece.id);
+    }
+    return newKings.has(piece.id);
+  }
+
   function render() {
     syncBoardFrame(); // an online guest can be sent a board of another shape
     const myTurn = canAct();
@@ -1301,6 +1321,7 @@
         const [dr, dc] = flipped ? [SIZE - 1 - r, SIZE - 1 - c] : [r, c];
         el.style.transform = `translate(${dc * 100}%, ${dr * 100}%)`;
         el.classList.toggle('king', piece.king);
+        el.classList.toggle('new-king', newKing(piece, r, c));
         el.classList.toggle('selected', isAt(lifted, r, c));
         el.classList.toggle('shielded', !!piece.shield);
         el.classList.toggle('frozen', !!piece.frozen);
