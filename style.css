@@ -1693,6 +1693,83 @@ body.effects-off .slot[data-ability]::after { animation: none !important; }
   .result.flip .result-card { transform: none; }
 }
 
+/* ---------- Game review ---------- */
+
+.review-btn small { display: block; }
+
+/* The replay's controls, along the bottom of the screen over the game. */
+.review-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  z-index: 40;
+  width: min(600px, calc(100vw - 24px));
+  padding: 10px 14px 12px;
+  border: 1px solid #45464d;
+  border-radius: 14px;
+  background: rgba(37, 38, 44, 0.96);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  transform: translateX(-50%);
+}
+.review-bar[hidden] { display: none; }
+.review-caption {
+  min-height: 2.8em;
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  text-align: center;
+}
+.review-count { display: block; font-size: 0.78rem; color: var(--muted); }
+.review-caption .blunder { color: #ff6b5b; }
+.review-caption .mistake { color: #ffa24c; }
+.review-caption .inaccuracy { color: var(--gold); }
+.review-key { display: block; margin-top: 2px; font-size: 0.78rem; color: var(--muted); }
+.review-key i {
+  display: inline-block;
+  width: 14px;
+  height: 4px;
+  margin: 0 3px 2px 8px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+.review-key i.played { background: #ff5b4f; }
+.review-key i.better { background: #45d97a; }
+.review-controls { display: flex; justify-content: center; gap: 8px; }
+.review-controls button { min-width: 48px; padding: 8px 12px; font-size: 1rem; }
+.review-controls .review-exit { margin-left: 8px; font-weight: 700; }
+
+/* While it plays, the game's own buttons step aside, and moves the review
+   stops at slide slowly. */
+.game.reviewing .actions { visibility: hidden; }
+.game.slow-moves .piece { transition-duration: 650ms; }
+
+/* The move made (red) and a better one (green), drawn over the board. */
+.review-arrows {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.review-arrows polyline,
+.review-arrows circle {
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  stroke-width: 6px;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.7));
+  animation: arrow-in 400ms ease-out both;
+}
+.review-arrows .played { stroke: rgba(255, 91, 79, 0.92); }
+.review-arrows .better { stroke: rgba(69, 217, 122, 0.95); animation-delay: 350ms; }
+.review-arrows .head.played { fill: #ff5b4f; stroke: none; }
+.review-arrows .head.better { fill: #45d97a; stroke: none; }
+@keyframes arrow-in { from { opacity: 0; } }
+
 /* ---------- Notices ---------- */
 /* A note that drops in at the top of the screen: a daily reroll, say. */
 .notice {

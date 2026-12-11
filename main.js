@@ -112,6 +112,11 @@
   const newKings = new Map();
   const kingsSeen = new Set();
   let justCrowned = []; // squares where a piece became a king in this redraw
+  // Every turn of this game, for the review afterwards (see Game review):
+  // who moved, the game before and after, and what they did.
+  let history = [];
+  let turnRecord = null; // the turn being played, from its first step
+  let review = null; // while a replay is on screen
   let mode = 'local'; // 'local' (two players, one device) | 'bot' | 'online'
   let botLevel = 'normal'; // 'easy' | 'normal' | 'hard'
   let myColor = RED; // online: the color this device plays
@@ -174,6 +179,7 @@
   // Rewards wait while a multi-jump is in progress: you finish jumping, then
   // choose what each jump earned.
   const canAct = () => {
+    if (review) return false; // a replay, just to watch
     if (game.over || !isHuman(game.turn) || pendingIntent || connectionLost) return false;
     if (game.chainPiece) return true;
     return !game.pendingReward(game.turn)
@@ -452,6 +458,9 @@
 
   function startGame(newMode, level, shape = 'full') {
     if (settingsLoaded) giveDailyReroll();
+    endReview();
+    history = [];
+    turnRecord = null;
     mode = newMode;
     if (level) botLevel = level;
     boardShape = shape; // an online guest gets the host's board on restore
@@ -544,6 +553,7 @@
   }
 
   function showMenu() {
+    endReview();
     session++;
     document.body.classList.remove('randy-mode', 'tooeasy-mode', 'mad');
     confirmEl.hidden = true;
@@ -962,6 +972,7 @@
   // ---------- Game actions (shared by the human and the bot) ----------
 
   function applyHop(move) {
+    noteTurn().hops.push({ from: move.from, to: move.to, capture: move.capture || null });
     const mover = game.turn;
     const result = game.move(move);
     lastActor = mover;
@@ -987,6 +998,7 @@
   }
 
   function useAbility(action) {
+    noteTurn().action = action;
     const color = game.turn;
     const result = game.useAbility(action);
     sfx(soundFor(action.ability));
@@ -1006,6 +1018,10 @@
 
   // Called whenever a turn ends.
   function afterTurn(skipped) {
+    if (turnRecord) {
+      history.push({ ...turnRecord, after: game.snapshot() });
+      turnRecord = null;
+    }
     botReactToTurn();
     checkAnger();
     turnCaptures = 0;
@@ -1492,7 +1508,7 @@
 
   // ---------- End-of-game screen ----------
 
-  function showResult() {
+  function showResult({ again = false } = {}) {
     const { winner } = game;
     let title;
     let sub;
@@ -1526,11 +1542,12 @@
     document.getElementById('result-sub').textContent = sub;
     document.getElementById('play-again').hidden = false;
     resultEl.classList.toggle('lost', lost);
+    showReviewOffer();
     resultEl.hidden = false;
-    Sound.play(game.drawn ? 'draw' : lost ? 'lose' : 'win');
-
-    if (!lost && !game.drawn) launchConfetti();
     document.getElementById('play-again').focus();
+    if (again) return; // back from a replay: no second fanfare
+    Sound.play(game.drawn ? 'draw' : lost ? 'lose' : 'win');
+    if (!lost && !game.drawn) launchConfetti();
   }
 
   // Each finished game counts once, however many times its result is shown.
@@ -1843,6 +1860,297 @@
     renderSettings();
   });
 
+  // ---------- Game review ----------
+
+  // After a game against the bot or on one device, a replay of it, with the
+  // bot's opinion of every move the players on this device made. It plays
+  // through by itself, slowing down at each mistake to show the move made
+  // (red) and a better one (green), and waits there until you go on. In the
+  // app it costs watching an ad; on the website it's free.
+
+  const reviewBtn = document.getElementById('review-game');
+  const reviewBar = document.getElementById('review');
+  const reviewCaption = document.getElementById('review-caption');
+  const reviewPlayBtn = document.getElementById('review-play');
+  const reviewLines = document.getElementById('review-lines');
+  const REVIEW_STEP_MS = 900; // an ordinary turn
+  const REVIEW_THINK_MS = 450; // how long the bot spends on each move
+  // Hundredths of a piece given away, for each kind of slip.
+  const SLIPS = [
+    { min: 200, kind: 'blunder', name: 'Blunder' },
+    { min: 90, kind: 'mistake', name: 'Mistake' },
+    { min: 45, kind: 'inaccuracy', name: 'Inaccuracy' },
+  ];
+
+  // The turn being played, started on its first step.
+  function noteTurn() {
+    if (!turnRecord) turnRecord = { color: game.turn, before: game.snapshot(), action: null, hops: [] };
+    return turnRecord;
+  }
+
+  const reviewable = () => (mode === 'bot' || mode === 'local') && history.some((t) => isHuman(t.color));
+
+  function showReviewOffer() {
+    reviewBtn.hidden = !reviewable();
+    document.getElementById('review-cost').textContent = Ads.available('rewarded')
+      ? 'Watch an ad to see your mistakes'
+      : 'See where you went wrong';
+  }
+
+  reviewBtn.addEventListener('click', async () => {
+    if (Ads.available('rewarded')) {
+      reviewBtn.disabled = true;
+      const watched = await Ads.rewarded('review');
+      reviewBtn.disabled = false;
+      if (!watched) return;
+    }
+    startReview();
+  });
+
+  function startReview() {
+    const turns = history.slice();
+    review = {
+      turns,
+      final: game.snapshot(),
+      notes: [], // per turn: a verdict, or null for a fine move
+      at: -1,
+      playing: true,
+      timer: null,
+      waiting: null, // a turn whose verdict hasn't come back yet
+    };
+    hideResult();
+    reviewBar.hidden = false;
+    gameEl.classList.add('reviewing');
+    analyse(review);
+    reviewStep(0);
+  }
+
+  // Sends every turn to be judged, one after another, while the replay
+  // starts. Away from the page in a worker where there is one.
+  function analyse(r) {
+    const jobs = r.turns.map((t, i) => i).filter((i) => isHuman(r.turns[i].color));
+    const judged = (i, result) => {
+      if (review !== r) return;
+      r.notes[i] = verdict(r.turns[i], result);
+      if (r.waiting === i) {
+        r.waiting = null;
+        reviewStep(i);
+      }
+    };
+    const onPage = (list) => {
+      const [i, ...rest] = list;
+      if (i === undefined || review !== r) return;
+      const before = new CheckersGame();
+      before.restore(r.turns[i].before);
+      const after = new CheckersGame();
+      after.restore(r.turns[i].after);
+      game.restore(game.snapshot()); // keep the board size the game's own
+      judged(i, Bot.reviewTurn(before, after, { timeLimit: REVIEW_THINK_MS }));
+      setTimeout(() => onPage(rest), 30);
+    };
+    let worker = null;
+    try {
+      worker = new Worker('review-worker.js');
+    } catch (e) {
+      worker = null;
+    }
+    if (!worker) {
+      onPage(jobs);
+      return;
+    }
+    r.worker = worker;
+    const sent = new Set(jobs);
+    worker.onmessage = ({ data }) => {
+      sent.delete(data.id);
+      judged(data.id, data.result);
+    };
+    worker.onerror = () => { // no worker after all: carry on here
+      worker.terminate();
+      onPage([...sent]);
+    };
+    for (const i of jobs) {
+      const { before, after } = r.turns[i];
+      worker.postMessage({ id: i, before, after, timeLimit: REVIEW_THINK_MS });
+    }
+  }
+
+  // The bot's view of one turn, in words.
+  function verdict(turn, result) {
+    if (!result) return null;
+    const lost = result.bestScore - result.playedScore;
+    const slip = SLIPS.find((s) => lost >= s.min);
+    if (!slip) return null;
+    const played = turn.hops.filter((h) => h.capture).length;
+    const n = result.bestCaptures;
+    let why;
+    if (result.bestScore >= Bot.WIN / 2 && result.playedScore < Bot.WIN / 2) {
+      why = 'You had a way to win from here.';
+    } else if (result.playedScore <= -Bot.WIN / 2) {
+      why = 'This let the other side force a win.';
+    } else if (n > played) {
+      why = n === 1 ? 'You could have jumped a piece.' : `You could have jumped ${n} pieces.`;
+    } else if (result.threatened) {
+      why = 'This left a piece open to a jump.';
+    } else if (result.best.action) {
+      why = `Using ${ABILITY_INFO[result.best.action.ability].name} here was stronger.`;
+    } else {
+      why = 'There was a stronger move.';
+    }
+    return { ...slip, why, best: result.best };
+  }
+
+  // Shows turn `i`: the board before it, then the move being made.
+  function reviewStep(i) {
+    const r = review;
+    if (!r) return;
+    clearTimeout(r.timer);
+    if (i >= r.turns.length) {
+      reviewSummary();
+      return;
+    }
+    r.at = Math.max(0, i);
+    const turn = r.turns[r.at];
+    if (isHuman(turn.color) && r.notes[r.at] === undefined) {
+      r.waiting = r.at; // carries on when its verdict arrives
+      showPosition(turn.before);
+      captionFor(turn, 'Looking at this move…');
+      return;
+    }
+    const note = r.notes[r.at];
+    gameEl.classList.toggle('slow-moves', !!note);
+    showPosition(turn.before);
+    captionFor(turn, null);
+    r.timer = setTimeout(() => {
+      if (review !== r) return;
+      showPosition(turn.after, pathOf(turn));
+      if (turn.action) abilityEffect(turn.action);
+      if (note) {
+        // A slip: stop here and show what would have been better.
+        drawArrows(turn, note.best);
+        captionFor(turn, note);
+        setPlaying(false);
+        return;
+      }
+      if (r.playing) r.timer = setTimeout(() => reviewStep(r.at + 1), REVIEW_STEP_MS);
+    }, note ? 900 : 300);
+  }
+
+  function showPosition(state, path = []) {
+    clearArrows();
+    game.restore(state);
+    lastPath = path;
+    selected = null;
+    render();
+  }
+
+  // The squares a turn went through, for the highlight and the arrows.
+  function pathOf({ action, hops }) {
+    if (hops.length) return [hops[0].from, ...hops.map((h) => h.to)];
+    if (action) return action.dest ? [action.select, action.dest] : [action.select];
+    return [];
+  }
+
+  function captionFor(turn, note) {
+    const r = review;
+    const who = mode === 'local' ? label(turn.color) : isHuman(turn.color) ? 'You' : botName();
+    const count = `Move ${r.at + 1} of ${r.turns.length} · ${who}`;
+    if (!note) {
+      reviewCaption.innerHTML = `<span class="review-count">${count}</span>`;
+    } else if (typeof note === 'string') {
+      reviewCaption.innerHTML = `<span class="review-count">${count}</span>${note}`;
+    } else {
+      reviewCaption.innerHTML = `<span class="review-count">${count}</span>
+        <b class="${note.kind}">${note.name}</b> ${note.why}
+        <span class="review-key"><i class="played"></i> your move <i class="better"></i> better</span>`;
+    }
+  }
+
+  function drawArrows(turn, best) {
+    const line = (path, kind) => {
+      if (!path.length) return '';
+      const points = path.map((sq) => centre(sq).join(',')).join(' ');
+      if (path.length === 1) {
+        const [x, y] = centre(path[0]);
+        return `<circle cx="${x}" cy="${y}" r="${38 / SIZE}" class="${kind}" />`;
+      }
+      return `<polyline points="${points}" class="${kind}" marker-end="url(#head-${kind})" />`;
+    };
+    const bestPath = pathOf({ action: best.action, hops: best.hops });
+    // An ability used before the move gets a ring where it was aimed.
+    const ring = (action, kind) => (action && best.hops.length && !action.dest
+      ? `<circle cx="${centre(action.select)[0]}" cy="${centre(action.select)[1]}" r="${38 / SIZE}" class="${kind}" />`
+      : '');
+    reviewLines.innerHTML = line(pathOf(turn), 'played') + line(bestPath, 'better')
+      + ring(best.action, 'better');
+  }
+
+  function clearArrows() {
+    reviewLines.innerHTML = '';
+  }
+
+  function reviewSummary() {
+    const r = review;
+    clearTimeout(r.timer);
+    showPosition(r.final);
+    gameEl.classList.remove('slow-moves');
+    const counts = {};
+    for (const note of r.notes) if (note) counts[note.kind] = (counts[note.kind] || 0) + 1;
+    const parts = SLIPS.filter((s) => counts[s.kind])
+      .map((s) => `${counts[s.kind]} ${s.name.toLowerCase()}${counts[s.kind] === 1 ? '' : 's'}`);
+    reviewCaption.innerHTML = parts.length
+      ? `<b>Review done.</b> ${parts.join(', ')}. Tap ⏮ to go back through them.`
+      : '<b>Review done.</b> No mistakes found. Nicely played!';
+    setPlaying(false);
+    r.at = r.turns.length;
+  }
+
+  function setPlaying(on) {
+    if (!review) return;
+    review.playing = on;
+    reviewPlayBtn.textContent = on ? '⏸' : '▶';
+    reviewPlayBtn.setAttribute('aria-label', on ? 'Pause' : 'Play');
+  }
+
+  reviewPlayBtn.addEventListener('click', () => {
+    if (!review) return;
+    if (review.playing) {
+      clearTimeout(review.timer);
+      setPlaying(false);
+      return;
+    }
+    setPlaying(true);
+    reviewStep(review.at >= review.turns.length ? 0 : review.at + 1);
+  });
+  document.getElementById('review-next').addEventListener('click', () => {
+    if (review) reviewStep(review.at + 1);
+  });
+  document.getElementById('review-prev').addEventListener('click', () => {
+    if (!review) return;
+    setPlaying(false);
+    reviewStep(Math.max(0, review.at - 1));
+  });
+  document.getElementById('review-exit').addEventListener('click', () => {
+    const r = review;
+    if (!r) return;
+    endReview();
+    showResult({ again: true });
+  });
+
+  // Back to the finished game, as it was.
+  function endReview() {
+    const r = review;
+    if (!r) return;
+    review = null;
+    clearTimeout(r.timer);
+    r.worker?.terminate();
+    reviewBar.hidden = true;
+    gameEl.classList.remove('reviewing', 'slow-moves');
+    clearArrows();
+    game.restore(r.final);
+    lastPath = [];
+    render();
+  }
+
   // ---------- Notices ----------
 
   // A note that drops in at the top of the screen for a few seconds, over
@@ -2054,7 +2362,7 @@
   // Whoever on this device has a reward waiting — usually the player who just
   // jumped, so they choose straight away instead of waiting for their opponent.
   function rewardChooser() {
-    if (connectionLost || game.over) return null; // the jump that wins needs no reward
+    if (review || connectionLost || game.over) return null; // the jump that wins needs no reward
     if (game.chainPiece) return null; // not mid multi-jump: the choices come after (see canAct)
     for (const color of [lastActor, game.turn, opponent(game.turn)]) {
       if (color && isHuman(color) && game.pendingReward(color)) return color;

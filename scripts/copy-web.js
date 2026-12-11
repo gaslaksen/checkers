@@ -21,7 +21,10 @@ function localFiles(html) {
   return [...files];
 }
 
-const files = localFiles(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'));
+// Files the page loads from code rather than a tag: the game review's worker.
+const EXTRA = ['review-worker.js'];
+
+const files = [...localFiles(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')), ...EXTRA];
 fs.rmSync(OUT, { recursive: true, force: true });
 for (const file of files) {
   const from = path.join(ROOT, file);

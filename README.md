@@ -64,7 +64,8 @@ Plain HTML, CSS and JavaScript — no build step for the website. Open
 `index.html` to play locally (online play needs the https address above).
 
 - `game.js` — the rules, with no reference to the page
-- `bot.js` — the computer opponent
+- `bot.js` — the computer opponent, and the judge in the game review
+- `review-worker.js` — runs the game review's judging in the background
 - `net.js` — online play, and Global Play's matchmaking
 - `main.js` — screens, board and input
 - `sound.js` — sound effects, synthesized in code
@@ -116,6 +117,17 @@ players meet changes, so old and new copies of the game never meet.
 The app shows a Google AdMob ad between games (not in the first three
 games, then at most one every three). Remove Ads, a one-time purchase,
 stops them. The website has no ads.
+
+### Game review
+
+After a game against the bot or on one device, **Review Game** on the
+result screen replays it. The bot judges every move the players on this
+device made (`Bot.reviewTurn`: the best turn available, searched as deep as
+a short time allows, against the turn actually played), in a worker
+(`review-worker.js`) so the replay doesn't stutter. The replay plays itself,
+and at each inaccuracy, mistake or blunder it slows down, shows the move
+made in red and a better one in green with a line on what went wrong, and
+waits. In the app it costs watching an ad; on the website it's free.
 
 ### Rerolls
 

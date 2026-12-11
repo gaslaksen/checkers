@@ -356,7 +356,46 @@ const Bot = (() => {
     return pick(randomOf(good));
   }
 
-  return { chooseTurn, chooseReward, LEVELS };
+  // ---------- Reviewing a finished game ----------
+
+  // How good a turn was: what the best turn from `before` would have
+  // scored, against what the turn actually played (ending in `after`)
+  // scores, searched the same way, as deep as `timeLimit` allows. Scores are
+  // in hundredths of a piece. Returns null when there was only one choice.
+  //   { best: { action, hops }, bestScore, playedScore, depth,
+  //     bestCaptures, threatened }
+  // threatened is whether the other side can jump something straight after.
+  function reviewTurn(before, after, { timeLimit = 400, maxDepth = 4 } = {}) {
+    const options = rootOptions(before, true);
+    if (options.length < 2) return null;
+    let result = null;
+    deadline = Date.now() + timeLimit;
+    try {
+      for (let depth = 1; depth <= maxDepth; depth++) {
+        const scored = scoreOptions(before, options, depth, 0);
+        const best = scored.reduce((a, b) => (b.score > a.score ? b : a));
+        const played = scoreFor(before, after, depth - 1, -Infinity, Infinity);
+        result = {
+          best: { action: best.action, hops: best.hops },
+          bestScore: best.score,
+          playedScore: Math.min(played, best.score),
+          depth,
+        };
+        if (Math.abs(best.score) >= WIN) break; // a forced win or loss either way
+      }
+    } catch (e) {
+      if (e !== TIMEOUT) throw e;
+    } finally {
+      deadline = Infinity;
+    }
+    if (!result) return null;
+    result.bestCaptures = captureCount(result.best.hops);
+    result.threatened = !after.over && after.turn !== before.turn
+      && after.legalMoves().some((m) => m.capture);
+    return result;
+  }
+
+  return { chooseTurn, chooseReward, reviewTurn, LEVELS, WIN };
 })();
 
 if (typeof module !== 'undefined') module.exports = { Bot };

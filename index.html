@@ -179,6 +179,15 @@
 
   <div id="screen-flash" class="screen-flash" hidden></div>
   <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+  <div id="review" class="review-bar" hidden>
+    <p id="review-caption" class="review-caption" aria-live="polite"></p>
+    <div class="review-controls">
+      <button id="review-prev" type="button" aria-label="Previous move">⏮</button>
+      <button id="review-play" type="button" aria-label="Pause">⏸</button>
+      <button id="review-next" type="button" aria-label="Next move">⏭</button>
+      <button id="review-exit" type="button" class="review-exit">Done</button>
+    </div>
+  </div>
 
   <main id="game" class="game" hidden>
     <div id="bar-top" class="status-bar">
@@ -193,6 +202,17 @@
       <div id="squares" class="squares"></div>
       <div id="pieces" class="pieces"></div>
       <div id="fx" class="fx" aria-hidden="true"></div>
+      <svg id="review-arrows" class="review-arrows" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <marker id="head-played" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse">
+            <path d="M0 0L10 5L0 10z" class="head played" />
+          </marker>
+          <marker id="head-better" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse">
+            <path d="M0 0L10 5L0 10z" class="head better" />
+          </marker>
+        </defs>
+        <g id="review-lines"></g>
+      </svg>
     </div>
     <div id="panel-red" class="panel" data-color="red"></div>
     <div id="bar-bottom" class="status-bar">
@@ -268,6 +288,10 @@
       <div class="menu-buttons">
         <button id="play-again" type="button" class="menu-btn primary">Play again</button>
         <button id="result-menu" type="button" class="menu-btn">Menu</button>
+        <button id="review-game" type="button" class="menu-btn review-btn" hidden>
+          🔍 Review Game
+          <small id="review-cost">See where you went wrong</small>
+        </button>
       </div>
       <button id="view-board" type="button" class="menu-back">View board</button>
     </div>
