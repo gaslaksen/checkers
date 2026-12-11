@@ -580,9 +580,9 @@
   const otherName = () => (onlineKind === 'global' ? 'Opponent' : 'Friend');
   const theOther = () => `your ${otherName().toLowerCase()}`;
   const TheOther = () => theOther()[0].toUpperCase() + theOther().slice(1);
-  // A panel's name in an online game: each player's Game Center name, with
-  // the colour dot beside it saying who's who; without one, "You · Red" or
-  // "Friend · Black".
+  // A panel's name in an online game: each player's Game Center name, or
+  // without one You, Friend or Opponent. The colour dot beside it says who's
+  // which colour.
   // Names come from other people's devices, so they're shown as text, never
   // as part of the page.
   const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -591,7 +591,7 @@
     const mine = color === myColor;
     const player = mine ? GameCenter.player() : theirPlayer;
     if (player) return escapeHtml(player.name);
-    return `${mine ? 'You' : otherName()} · ${label(color)}`;
+    return mine ? 'You' : otherName();
   }
 
   function meetFriend(them) {
