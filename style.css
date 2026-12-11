@@ -1275,6 +1275,16 @@ body.effects-off .slot[data-ability]::after { animation: none !important; }
 /* Only red's side has a Menu button. */
 .game.hotseat #bar-top .to-menu { display: none; }
 
+/* Playing black online, the board is drawn from black's side, so the two
+   panels swap places too: yours below the board, theirs above. */
+.game.flipped-view #bar-top { order: 0; }
+.game.flipped-view #panel-red { order: 1; }
+.game.flipped-view .board { order: 2; }
+.game.flipped-view #panel-black { order: 3; }
+.game.flipped-view #bar-bottom { order: 4; }
+.game.flipped-view #panel-black { grid-area: red; }
+.game.flipped-view #panel-red { grid-area: black; }
+
 /* Playing alone on this device (bot or online), one status bar is enough. */
 .game.solo-view #bar-bottom {
   display: none;

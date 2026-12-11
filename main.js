@@ -191,6 +191,8 @@
     if (shouldFlip === flipped && builtShape === game.shape) return;
     flipped = shouldFlip;
     builtShape = game.shape;
+    // Your panel goes below the board, next to your pieces, either way up.
+    gameEl.classList.toggle('flipped-view', flipped);
     buildSquares();
   }
 
@@ -1447,7 +1449,7 @@
     // aiming an ability, otherwise whatever just happened. Messages go in the
     // top panel only — except for two players on one device, where each
     // panel gets a copy so both can read it the right way up.
-    const showsMessages = mode === 'local' || color === BLACK;
+    const showsMessages = mode === 'local' || color === (flipped ? RED : BLACK); // the top panel
     const line = hint
       ? `<span class="panel-hint">${hint}</span>`
       : message && showsMessages
