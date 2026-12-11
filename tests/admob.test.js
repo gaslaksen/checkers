@@ -123,7 +123,7 @@ module.exports = {
     await warmedUp(plugin, { testing: false });
     assert.strictEqual(seen[0].adId, ADMOB_UNITS.interstitial);
     assert.strictEqual(seen[0].isTesting, false);
-    for (const id of Object.values(ADMOB_UNITS)) {
+    for (const id of Object.values(ADMOB_UNITS).filter(Boolean)) {
       assert.match(id, /^ca-app-pub-\d{16}\/\d{10}$/, 'a real ad unit ID');
       assert(!Object.values(ADMOB_TEST_UNITS).includes(id), 'not a test ID');
     }
@@ -172,6 +172,38 @@ module.exports = {
     plugin = fakePlugin({ fail: { showRewardVideoAd: 1 } }); // closed before the end
     ({ admob } = await warmedUp(plugin));
     assert.strictEqual(await admob.show('rewarded'), false);
+  },
+
+  async 'a game review has its own ad, or shares the reroll one until it has a unit'() {
+    const saved = ADMOB_UNITS.review;
+    try {
+      // No unit of its own: the review shows the reroll's ad.
+      ADMOB_UNITS.review = null;
+      let plugin = fakePlugin();
+      let prepared = [];
+      plugin.prepareRewardVideoAd = async (o) => { prepared.push(o.adId); };
+      let { admob } = await warmedUp(plugin, { testing: false });
+      assert.deepStrictEqual(prepared, [ADMOB_UNITS.rewarded], 'one rewarded ad');
+      assert(admob.ready('review'), 'ready, as the reroll one');
+
+      // With its own unit, both are fetched, and each shows its own.
+      ADMOB_UNITS.review = 'ca-app-pub-7601067842380449/1234567890';
+      plugin = fakePlugin();
+      prepared = [];
+      const shown = [];
+      plugin.prepareRewardVideoAd = async (o) => { prepared.push(o.adId); };
+      plugin.showRewardVideoAd = async (o) => { shown.push(o.adId); return {}; };
+      ({ admob } = await warmedUp(plugin, { testing: false }));
+      assert.deepStrictEqual(prepared.sort(), [ADMOB_UNITS.review, ADMOB_UNITS.rewarded].sort());
+      admob.show('review');
+      await tick();
+      plugin.fire('onRewardedVideoAdDismissed');
+      await tick();
+      assert.deepStrictEqual(shown, [ADMOB_UNITS.review]);
+      assert(admob.ready('rewarded'), 'the reroll ad is still waiting');
+    } finally {
+      ADMOB_UNITS.review = saved;
+    }
   },
 
   async 'nothing to show before warming up'() {

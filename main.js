@@ -1892,13 +1892,13 @@
 
   function showReviewOffer() {
     reviewBtn.hidden = !reviewable();
-    document.getElementById('review-cost').textContent = Ads.available('rewarded')
+    document.getElementById('review-cost').textContent = Ads.available('review')
       ? 'Watch an ad to see your mistakes'
       : 'See where you went wrong';
   }
 
   reviewBtn.addEventListener('click', async () => {
-    if (Ads.available('rewarded')) {
+    if (Ads.available('review')) {
       reviewBtn.disabled = true;
       const watched = await Ads.rewarded('review');
       reviewBtn.disabled = false;

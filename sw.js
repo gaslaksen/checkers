@@ -4,7 +4,7 @@
 // own cache, which would otherwise keep serving the old one for a while
 // (the site says files may be kept ten minutes).
 
-const CACHE = 'super-checkers-v23';
+const CACHE = 'super-checkers-v24';
 const FILES = [
   './',
   'index.html',

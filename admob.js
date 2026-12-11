@@ -14,13 +14,17 @@
 // Only App Store builds use them. Development builds always use Google's
 // test ads, which are safe to tap: tapping your own real ads can get an
 // AdMob account closed.
+// A review without a unit of its own (as in testing, where Google has only
+// one rewarded test ad) shares the reroll's.
 const ADMOB_UNITS = {
   interstitial: 'ca-app-pub-7601067842380449/6998728893', // "Between games"
   rewarded: 'ca-app-pub-7601067842380449/7186431151', // "Reroll"
+  review: null, // "Game review": not made yet
 };
 const ADMOB_TEST_UNITS = {
   interstitial: 'ca-app-pub-3940256099942544/4411468910',
   rewarded: 'ca-app-pub-3940256099942544/1712485313',
+  review: null,
 };
 
 // An ad network for Ads.use(), made from the AdMob plugin.
@@ -34,9 +38,13 @@ function createAdMob(plugin, {
   wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 } = {}) {
   const units = testing ? ADMOB_TEST_UNITS : ADMOB_UNITS;
-  const loaded = { interstitial: false, rewarded: false };
-  const loading = { interstitial: false, rewarded: false };
-  const failures = { interstitial: 0, rewarded: 0 };
+  // The kinds with an ad unit of their own; a review without one uses the
+  // reroll's ad.
+  const own = (kind) => (kind === 'review' && (!units.review || units.review === units.rewarded) ? 'rewarded' : kind);
+  const KINDS = ['interstitial', 'rewarded', 'review'].filter((kind) => own(kind) === kind);
+  const loaded = { interstitial: false, rewarded: false, review: false };
+  const loading = { interstitial: false, rewarded: false, review: false };
+  const failures = { interstitial: 0, rewarded: 0, review: 0 };
   let started = null; // the warm-up, once it's begun
   let canRequest = false;
   let privacyChoices = false; // Settings needs to offer the consent form again
@@ -79,8 +87,7 @@ function createAdMob(plugin, {
       tagForUnderAgeOfConsent: false,
     });
     plugin.setApplicationMuted?.({ muted })?.catch?.(() => {});
-    load('interstitial');
-    load('rewarded');
+    KINDS.forEach(load);
   }
 
   // Fetches the next ad of a kind in the background. If there's none to be
@@ -104,12 +111,13 @@ function createAdMob(plugin, {
     loading[kind] = false;
   }
 
-  const ready = (kind) => loaded[kind];
+  const ready = (kind) => loaded[own(kind)];
 
   // Resolves once the ad is closed: true if it was seen (for a rewarded ad,
   // if the reward was earned). The game waits for this, so it never carries
   // on underneath an ad.
-  function show(kind) {
+  function show(asked) {
+    const kind = own(asked);
     if (!loaded[kind]) return Promise.resolve(false);
     loaded[kind] = false; // each ad shows once; the next one loads after
     const events = kind === 'interstitial'
@@ -136,7 +144,8 @@ function createAdMob(plugin, {
       } else {
         // This resolves the moment the reward's earned, which can be before
         // the ad is closed, and fails if it's closed early.
-        plugin.showRewardVideoAd().then(() => { earned = true; }, () => finish(false));
+        // Several rewarded ads can be waiting, so say which.
+        plugin.showRewardVideoAd({ adId: units[kind] }).then(() => { earned = true; }, () => finish(false));
       }
     });
   }

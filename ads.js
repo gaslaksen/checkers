@@ -8,8 +8,8 @@
 //   their first few games, at most one every few games, and never again once
 //   they've bought Remove Ads.
 // - Rewarded ads only when the player asks for one, in exchange for a small
-//   favour like a reroll. Those stay available after Remove Ads, since
-//   they're always the player's choice.
+//   favour like a reroll or a game review. Those stay available after
+//   Remove Ads, since they're always the player's choice.
 
 const Ads = (() => {
   const FREE_GAMES = 3; // no between-games ad until a player has finished more than this
@@ -30,11 +30,12 @@ const Ads = (() => {
     network = adNetwork;
   }
 
-  // 'interstitial' (between games) or 'rewarded'.
+  // 'interstitial' (between games), 'rewarded' (a reroll) or 'review' (a
+  // game review, a rewarded ad with its own ad unit).
   function available(kind) {
     if (!network || showing) return false;
     if (kind === 'interstitial' && Store.get('removeAds')) return false;
-    if (kind !== 'interstitial' && kind !== 'rewarded') return false;
+    if (!['interstitial', 'rewarded', 'review'].includes(kind)) return false;
     try {
       return !!network.ready(kind);
     } catch (e) {
@@ -75,10 +76,12 @@ const Ads = (() => {
     return show('interstitial');
   }
 
-  // Offers a rewarded ad. True only if the player earned the reward.
+  // Offers a rewarded ad. True only if the player earned the reward. A game
+  // review has an ad unit of its own; anything else is a reroll.
   async function rewarded(reason) {
-    if (!available('rewarded')) return false;
-    return show('rewarded', reason);
+    const kind = reason === 'review' ? 'review' : 'rewarded';
+    if (!available(kind)) return false;
+    return show(kind, reason);
   }
 
   return { use, available, betweenGames, rewarded, FREE_GAMES, GAMES_BETWEEN };
