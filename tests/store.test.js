@@ -62,6 +62,28 @@ module.exports = {
     assert.strictEqual(freshStore({ window: { localStorage } }).get('effects'), false);
   },
 
+  'a free reroll for each day you play, up to five'() {
+    const Store = freshStore();
+    assert.strictEqual(Store.get('rerolls'), 0);
+    assert.strictEqual(Store.dailyReroll('2026-12-11'), true, 'the first day');
+    assert.strictEqual(Store.dailyReroll('2026-12-11'), false, 'once a day, however often it asks');
+    assert.strictEqual(Store.get('rerolls'), 1);
+    for (const day of ['2026-12-12', '2026-12-13', '2026-12-15', '2026-12-20']) Store.dailyReroll(day);
+    assert.strictEqual(Store.get('rerolls'), 5, 'days add up, gaps or not');
+    assert.strictEqual(Store.dailyReroll('2026-12-21'), false, 'no more than five');
+    assert.strictEqual(Store.get('rerolls'), 5);
+    Store.update('rerolls', (n) => n - 1); // one used
+    assert.strictEqual(Store.dailyReroll('2026-12-21'), false, "today's was already counted");
+    assert.strictEqual(Store.dailyReroll('2026-12-22'), true);
+    assert.strictEqual(Store.get('rerolls'), 5);
+  },
+
+  "today is the player's own calendar day"() {
+    const { localDay } = require(STORE);
+    assert.strictEqual(localDay(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
+    assert.strictEqual(localDay(new Date(2026, 11, 31, 0, 1)), '2026-12-31');
+  },
+
   'storage that throws is the same as none'() {
     const broken = {
       getItem() { throw new Error('blocked'); },

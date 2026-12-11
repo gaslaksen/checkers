@@ -8,6 +8,12 @@
 // clear a web view's localStorage when the phone runs low on space, so writes
 // are copied to the native Preferences plugin too, and load() reads them back.
 
+// Today, by the clock on this device, like '2026-12-11'.
+function localDay(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 const Store = (() => {
   const PREFIX = 'superCheckers.';
   const DEFAULTS = {
@@ -16,6 +22,8 @@ const Store = (() => {
     gamesPlayed: 0, // finished games, any mode; ads pace themselves by it
     lastAdAt: 0, // gamesPlayed when the last between-games ad was shown
     removeAds: false, // bought once: no more between-games ads
+    rerolls: 0, // free rerolls saved up: one for each day you play, up to MAX_REROLLS
+    rerollDay: '', // the last day one was given, like '2026-12-11'
     stats: {}, // bot level -> { wins, losses, draws }
   };
 
@@ -112,6 +120,18 @@ const Store = (() => {
 
   const countGame = () => update('gamesPlayed', (n) => n + 1);
 
+  // A free reroll for each day you play, kept for later, up to five at a
+  // time. Returns whether one was given (it's once a day, however often
+  // this is asked). `today` is a day as the player's own calendar has it.
+  const MAX_REROLLS = 5;
+  function dailyReroll(today = localDay()) {
+    if (get('rerollDay') === today) return false;
+    set('rerollDay', today);
+    if (get('rerolls') >= MAX_REROLLS) return false;
+    update('rerolls', (n) => n + 1);
+    return true;
+  }
+
   // `outcome` is 'win', 'loss' or 'draw', from the player's side.
   function recordBotGame(level, outcome) {
     const field = { win: 'wins', loss: 'losses', draw: 'draws' }[outcome];
@@ -126,7 +146,7 @@ const Store = (() => {
   readWebStorage();
   const ready = load();
 
-  return { get, set, update, clear, ready, countGame, recordBotGame, DEFAULTS };
+  return { get, set, update, clear, ready, countGame, recordBotGame, dailyReroll, MAX_REROLLS, DEFAULTS };
 })();
 
-if (typeof module !== 'undefined') module.exports = { Store };
+if (typeof module !== 'undefined') module.exports = { Store, localDay };

@@ -114,9 +114,15 @@ players meet changes, so old and new copies of the game never meet.
 ### Ads and Remove Ads
 
 The app shows a Google AdMob ad between games (not in the first three
-games, then at most one every three), and a rewarded ad when a player asks
-to reroll their power-up choices. Remove Ads, a one-time purchase, stops
-the between-games ads; rerolls stay available. The website has neither.
+games, then at most one every three). Remove Ads, a one-time purchase,
+stops them. The website has no ads.
+
+### Rerolls
+
+Against the bot or on one device, a player can reroll the two power-ups on
+offer for a different pair. Every day you play gives one free reroll, and
+up to five are kept (`Store.dailyReroll`). With none left, the app offers
+one for watching an ad. Online games have no rerolls.
 
 - `admob.js` holds the ad unit IDs and `ios/App/App/Info.plist` holds the
   AdMob app ID (`GADApplicationIdentifier`). Debug builds (a Run from

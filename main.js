@@ -451,6 +451,7 @@
   }
 
   function startGame(newMode, level, shape = 'full') {
+    if (settingsLoaded) Store.dailyReroll();
     mode = newMode;
     if (level) botLevel = level;
     boardShape = shape; // an online guest gets the host's board on restore
@@ -765,7 +766,16 @@
       Net.send({ type: 'start', state: game.snapshot() });
       return;
     }
-    if (game.over || game.turn === myColor) return; // not their turn
+    if (game.over) return;
+    // A reward is chosen whenever it's ready, which is usually just after
+    // their turn has passed to us. The game itself checks one is waiting.
+    if (msg.kind === 'reward') {
+      startTurnEvents(opponent(myColor));
+      applyReward(opponent(myColor), msg.ability, msg.replace || null);
+      broadcast();
+      return;
+    }
+    if (game.turn === myColor) return; // not their turn
     startTurnEvents(opponent(myColor));
     if (msg.kind === 'move') {
       const move = game.legalMoves().find((m) => isAt(m.from, ...msg.from) && isAt(m.to, ...msg.to));
@@ -776,8 +786,6 @@
       }
     } else if (msg.kind === 'ability') {
       useAbility(msg.action);
-    } else if (msg.kind === 'reward') {
-      applyReward(opponent(myColor), msg.ability, msg.replace || null);
     } else if (msg.kind === 'endTurn' && game.chainPiece) {
       const skipped = game.endTurn();
       render();
@@ -1823,8 +1831,13 @@
 
   Sound.setEnabled(Store.get('sound'));
   showEffects();
-  // The app's saved settings arrive a moment after it opens.
+  // The app's saved settings arrive a moment after it opens. Only then is
+  // today's free reroll given, so it's added to what was saved, and again
+  // whenever a game starts, for an app left open past midnight.
+  let settingsLoaded = false;
   Store.ready.then(() => {
+    settingsLoaded = true;
+    Store.dailyReroll();
     Sound.setEnabled(Store.get('sound'));
     showEffects();
     renderSettings();
@@ -2064,6 +2077,8 @@
     document.getElementById('reward-options').innerHTML = offer.options.map(optionButton).join('');
     document.getElementById('reward-swap').hidden = true;
     rerollBtn.hidden = !canReroll(color);
+    rerollBtn.disabled = false;
+    labelReroll();
     document.getElementById('reward-skip').textContent = full ? 'Keep what I have' : 'No thanks';
     rewardEl.hidden = false;
   }
@@ -2083,22 +2098,40 @@
     document.getElementById('reward-swap').hidden = false;
   }
 
-  // A rewarded ad buys a different pair to choose from. Against the bot or on
-  // one device only: online, an ad must never buy an edge over a friend.
+  // Rerolling swaps the pair on offer for a different one. It's paid for
+  // with a free reroll, one for each day you play (see Store.dailyReroll),
+  // or, in the app with none left, by watching an ad. Against the bot or on
+  // one device only: online, everyone gets the rewards they're dealt.
   const rerollBtn = document.getElementById('reward-reroll');
+  const freeRerolls = () => Store.get('rerolls');
+  const canReroll = (color) => mode !== 'online' && game.canReroll(color)
+    && (freeRerolls() > 0 || Ads.available('rewarded'));
 
-  const canReroll = (color) => mode !== 'online' && game.canReroll(color) && Ads.available('rewarded');
+  function labelReroll() {
+    const free = freeRerolls();
+    rerollBtn.innerHTML = free > 0
+      ? `🎲 Reroll <small>· ${free} free</small>`
+      : '🎲 Reroll <small>· watch an ad</small>';
+  }
 
   async function rerollReward() {
     const color = rewardColor;
     const mySession = session;
-    rerollBtn.disabled = true;
-    const watched = await Ads.rewarded('reroll');
-    rerollBtn.disabled = false;
-    if (!watched || mySession !== session || rewardColor !== color || rewardEl.hidden) return;
+    const free = freeRerolls() > 0;
+    if (!free) {
+      rerollBtn.disabled = true;
+      const watched = await Ads.rewarded('reroll');
+      rerollBtn.disabled = false;
+      if (!watched || mySession !== session || rewardColor !== color || rewardEl.hidden) return;
+    }
     const offer = game.rerollReward(color);
     if (!offer) return;
-    // Straight to the new pair, without the beat a new offer waits.
+    if (free) Store.update('rerolls', (n) => n - 1);
+    showRerolled(color, offer);
+  }
+
+  // Straight to the new pair, without the beat a new offer waits.
+  function showRerolled(color, offer) {
     rewardWaitKey = rewardKeyFor(color, offer);
     rewardKey = null;
     maybeShowReward();
