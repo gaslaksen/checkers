@@ -1008,7 +1008,8 @@ body.effects-off .slot[data-ability]::after { animation: none !important; }
   box-shadow: 0 0 0 2px currentColor;
 }
 
-/* Power-ups glow in their tier's colour the whole time you hold them:
+/* Power-ups glow in their tier's colour the whole time you hold them (only
+   in panels marked .glows: the players on this device, not the bot):
    Common ones softly, Rare ones in a blue pulse, and an Epic one with light
    running round its edge. The panel is redrawn often, so each button is
    given --phase, how far into the pulse it should already be, and the
@@ -1018,11 +1019,11 @@ body.effects-off .slot[data-ability]::after { animation: none !important; }
   overflow: hidden;
   isolation: isolate;
 }
-.slot[data-ability],
-.slot[data-ability]::before,
-.slot[data-ability]::after { animation-delay: var(--phase, 0ms) !important; }
+.glows .slot[data-ability],
+.glows .slot[data-ability]::before,
+.glows .slot[data-ability]::after { animation-delay: var(--phase, 0ms) !important; }
 
-.slot.tier-common[data-ability] { animation: slot-pulse-common 2.4s ease-in-out infinite; }
+.glows .slot.tier-common[data-ability] { animation: slot-pulse-common 2.4s ease-in-out infinite; }
 @keyframes slot-pulse-common {
   50% {
     border-color: #fff;
@@ -1030,7 +1031,7 @@ body.effects-off .slot[data-ability]::after { animation: none !important; }
   }
 }
 /* A light sweeping across a Common one now and then. */
-.slot.tier-common[data-ability]::after {
+.glows .slot.tier-common[data-ability]::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -1044,12 +1045,12 @@ body.effects-off .slot[data-ability]::after { animation: none !important; }
   100% { transform: translateX(100%); }
 }
 
-.slot.tier-rare[data-ability] { animation: slot-pulse 1.8s ease-in-out infinite; }
+.glows .slot.tier-rare[data-ability] { animation: slot-pulse 1.8s ease-in-out infinite; }
 @keyframes slot-pulse {
   50% { box-shadow: 0 0 14px 2px var(--rare), inset 0 0 10px rgba(90, 169, 255, 0.45); }
 }
 
-.slot.tier-epic[data-ability] {
+.glows .slot.tier-epic[data-ability] {
   border-color: transparent;
   animation: slot-pulse-epic 1.8s ease-in-out infinite;
 }
@@ -1057,7 +1058,7 @@ body.effects-off .slot[data-ability]::after { animation: none !important; }
   0%, 100% { box-shadow: 0 0 8px rgba(192, 132, 252, 0.5); }
   50% { box-shadow: 0 0 18px 3px rgba(192, 132, 252, 0.9); }
 }
-.slot.tier-epic[data-ability]::before {
+.glows .slot.tier-epic[data-ability]::before {
   content: "";
   position: absolute;
   inset: -50%;
@@ -1065,7 +1066,7 @@ body.effects-off .slot[data-ability]::after { animation: none !important; }
   background: conic-gradient(var(--epic), var(--gold), var(--epic) 40%, transparent 55%, var(--epic) 80%, var(--gold));
   animation: slot-edge 2.4s linear infinite;
 }
-.slot.tier-epic[data-ability]::after {
+.glows .slot.tier-epic[data-ability]::after {
   content: "";
   position: absolute;
   inset: 2px;

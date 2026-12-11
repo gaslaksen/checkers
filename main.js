@@ -225,7 +225,8 @@
     panel.addEventListener('click', (e) => {
       const help = e.target.closest('.slot.help');
       if (help) {
-        if (!help.disabled) showGuide();
+        // Sharing one device, it opens facing whoever tapped it.
+        if (!help.disabled) showGuide(mode === 'local' && panel === panelEls[BLACK]);
         return;
       }
       const btn = e.target.closest('.slot[data-ability]');
@@ -1390,6 +1391,9 @@
     const myTurn = !stopped() && game.turn === color;
     const controllable = myTurn && isHuman(color);
     panel.classList.toggle('active', myTurn);
+    // Only the power-ups of whoever's playing on this device glow: not the
+    // bot's, and not the other player's online.
+    panel.classList.toggle('glows', isHuman(color));
 
     let name = label(color);
     if (mode === 'bot') name = isHuman(color) ? 'You' : botName();
@@ -1468,7 +1472,7 @@
         </div>
       </div>
       <div class="abilities">${buttons.join('')}
-        <button type="button" class="slot help" title="What do these do?" aria-label="Ability guide" ${stopped() ? 'disabled' : ''}>?</button>
+        ${mode === 'bot' && !isHuman(color) ? '' : `<button type="button" class="slot help" title="What do these do?" aria-label="Ability guide" ${stopped() ? 'disabled' : ''}>?</button>`}
       </div>
       <div class="panel-line">${line}</div>`;
   }
@@ -2160,7 +2164,7 @@
     !IS_APP && 'To keep it on your phone: Android — Install from the menu; iPhone — Share, then Add to Home Screen.',
   ].filter(Boolean);
 
-  function showGuide() {
+  function showGuide(flip = false) {
     const rows = ['common', 'rare', 'epic'].map((tier) => {
       const list = ABILITY_IDS.filter((id) => tierOf(id) === tier).map((id) => {
         const info = ABILITY_INFO[id];
@@ -2180,6 +2184,7 @@
         Lose ${COMEBACK_EVERY} pieces and you get the next one anyway.
         You pick one of two, and you can use one ability per turn, at the start of your turn.</p>
       ${rows}`;
+    guideEl.classList.toggle('flip', flip);
     guideEl.hidden = false;
     document.getElementById('guide-close').focus();
   }
