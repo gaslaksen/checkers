@@ -451,7 +451,7 @@
   }
 
   function startGame(newMode, level, shape = 'full') {
-    if (settingsLoaded) Store.dailyReroll();
+    if (settingsLoaded) giveDailyReroll();
     mode = newMode;
     if (level) botLevel = level;
     boardShape = shape; // an online guest gets the host's board on restore
@@ -1837,11 +1837,41 @@
   let settingsLoaded = false;
   Store.ready.then(() => {
     settingsLoaded = true;
-    Store.dailyReroll();
+    giveDailyReroll();
     Sound.setEnabled(Store.get('sound'));
     showEffects();
     renderSettings();
   });
+
+  // ---------- Notices ----------
+
+  // A note that drops in at the top of the screen for a few seconds, over
+  // whatever's showing. Tapping it puts it away sooner.
+  const noticeEl = document.getElementById('notice');
+  let noticeTimer = null;
+  function notify(html, ms = 4000) {
+    noticeEl.innerHTML = html;
+    noticeEl.classList.remove('leaving');
+    noticeEl.hidden = false;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(hideNotice, ms);
+  }
+  function hideNotice() {
+    clearTimeout(noticeTimer);
+    noticeEl.classList.add('leaving');
+    noticeTimer = setTimeout(() => { noticeEl.hidden = true; }, 300);
+  }
+  noticeEl.addEventListener('click', hideNotice);
+
+  // Today's free reroll, with a notice when one is given.
+  function giveDailyReroll() {
+    if (!Store.dailyReroll()) return;
+    const held = Store.get('rerolls');
+    notify(`<span class="notice-icon" aria-hidden="true">🎲</span>
+      <span><b>Daily reroll!</b><small>You have ${held} free ${held === 1 ? 'reroll' : 'rerolls'}
+      (you can keep up to ${Store.MAX_REROLLS})</small></span>`);
+    Sound.play('rewardRare');
+  }
 
   // ---------- Installing to the home screen ----------
 
