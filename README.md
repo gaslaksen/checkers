@@ -142,5 +142,5 @@ node tests/run.js
 No dependencies — they run the rules engine and the bot directly and take
 about ten seconds. They cover the checkers rules, every ability, earning,
 choosing and rerolling rewards, the draw rule, the state copy that online
-play relies on, Global Play's matchmaking, that the three bot difficulties stay in order, saving
+play relies on, Global Play's matchmaking, that every power-up works the same for the bot as for you, that the three bot difficulties stay in order, saving
 settings, how often ads may show, the AdMob connection, and Remove Ads.
