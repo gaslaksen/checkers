@@ -1455,8 +1455,8 @@
         : '';
 
     // The ? only on the panels of players on this device: not the bot's,
-    // and not the other player's online. Theirs keeps an empty space the
-    // same size, so the boxes beside it stay the same size as yours.
+    // and not the other player's online. Their boxes stay the same size as
+    // yours, centred in the space (see .no-help in style.css).
     const comeback = game.comeback[color];
     const trackHelp =
       'Every jump earns an ability: ' +
@@ -1474,8 +1474,8 @@
           ${pips}<span class="track-next">Next: <span class="tier-${nextTier}">${TIER_NAME[nextTier]}</span>${nextFull ? ' (full)' : ''}</span>
         </div>
       </div>
-      <div class="abilities">${buttons.join('')}
-        ${!isHuman(color) ? '<span class="slot help spacer" aria-hidden="true"></span>' : `<button type="button" class="slot help" title="What do these do?" aria-label="Ability guide" ${stopped() ? 'disabled' : ''}>?</button>`}
+      <div class="abilities${isHuman(color) ? '' : ' no-help'}">${buttons.join('')}
+        ${!isHuman(color) ? '' : `<button type="button" class="slot help" title="What do these do?" aria-label="Ability guide" ${stopped() ? 'disabled' : ''}>?</button>`}
       </div>
       <div class="panel-line">${line}</div>`;
   }

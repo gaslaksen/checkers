@@ -950,8 +950,9 @@ body.effects-off .slot[data-ability]::after { animation: none !important; }
 .tier-epic { color: var(--epic); }
 
 .abilities {
+  --gap: 6px;
   display: flex;
-  gap: 6px;
+  gap: var(--gap);
   align-items: center;
 }
 
@@ -1089,7 +1090,9 @@ body.effects-off .slot[data-ability]::after { animation: none !important; }
   color: var(--muted);
   font-weight: 700;
 }
-.slot.help.spacer { visibility: hidden; }
+/* A panel without the ?: half its width (and the gap before it) on each
+   side, so the boxes are the same size as in a panel with one, but centred. */
+.abilities.no-help { padding: 0 calc((34px + var(--gap)) / 2); }
 
 .panel-line {
   /* Fixed height: the panel never changes size, so the board never moves. */
@@ -1120,7 +1123,7 @@ body.effects-off .slot[data-ability]::after { animation: none !important; }
   .panel-line { font-size: 0.8rem; }
   /* Comfortable tap targets on phones */
   .ability { padding: 9px 12px; }
-  .abilities { gap: 8px; }
+  .abilities { --gap: 8px; }
 }
 
 /* ---------- End-of-game screen ---------- */
