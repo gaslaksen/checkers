@@ -2043,10 +2043,11 @@
 
   const optionButton = (id) => {
     const info = ABILITY_INFO[id];
-    return `<button type="button" class="reward-option tier-${tierOf(id)}" data-ability="${id}">
+    // Just the icon and name, to keep them small; what it does is in the
+    // ability guide (the ?), and shows on hover.
+    return `<button type="button" class="reward-option tier-${tierOf(id)}" data-ability="${id}" title="${info.help}">
       <span class="icon icon-${id}" aria-hidden="true">${info.icon}</span>
-      <span class="name">${info.name}</span>
-      <span class="what">${info.help}</span></button>`;
+      <span class="name">${info.name}</span></button>`;
   };
 
   // Shows the choice when one is waiting for whoever is playing on this device.
