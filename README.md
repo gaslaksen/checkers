@@ -18,7 +18,7 @@ Checkers where jumping pieces earns you abilities.
   with nobody around it offers the bot instead.
 
 **How to Play** on the menu explains the rules and every ability, and
-**Settings** turns the sound on or off. The game installs to a phone home
+**Settings** turns the sound and the power-up effects on or off. The game installs to a phone home
 screen and works offline against the bot.
 
 ## Rules

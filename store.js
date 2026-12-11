@@ -11,7 +11,8 @@
 const Store = (() => {
   const PREFIX = 'superCheckers.';
   const DEFAULTS = {
-    sound: true, // the one setting so far
+    sound: true,
+    effects: true, // power-up spells and glowing buttons
     gamesPlayed: 0, // finished games, any mode; ads pace themselves by it
     lastAdAt: 0, // gamesPlayed when the last between-games ad was shown
     removeAds: false, // bought once: no more between-games ads

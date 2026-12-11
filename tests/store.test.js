@@ -49,6 +49,19 @@ module.exports = {
     assert.strictEqual(Store.get('sound'), false);
   },
 
+  'power-up effects start on, and turning them off is remembered'() {
+    const storage = new Map();
+    const localStorage = {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, v),
+      removeItem: (k) => storage.delete(k),
+    };
+    const first = freshStore({ window: { localStorage } });
+    assert.strictEqual(first.get('effects'), true, 'the default');
+    first.set('effects', false);
+    assert.strictEqual(freshStore({ window: { localStorage } }).get('effects'), false);
+  },
+
   'storage that throws is the same as none'() {
     const broken = {
       getItem() { throw new Error('blocked'); },

@@ -1729,6 +1729,7 @@
   const PRIVACY_URL = 'https://gaslaksen.github.io/checkers/privacy.html';
 
   const soundToggle = document.getElementById('toggle-sound');
+  const effectsToggle = document.getElementById('toggle-effects');
   const removeAdsBtn = document.getElementById('remove-ads');
   const restoreBtn = document.getElementById('restore-purchases');
   const adPrivacyBtn = document.getElementById('ad-privacy');
@@ -1746,6 +1747,7 @@
   function renderSettings() {
     const on = Store.get('sound');
     soundToggle.setAttribute('aria-checked', String(on));
+    effectsToggle.setAttribute('aria-checked', String(Store.get('effects')));
     removeAdsBtn.hidden = !Shop.canBuy();
     if (Shop.price()) removeAdsBtn.querySelector('small').textContent = `No more ads between games · ${Shop.price()}`;
     restoreBtn.hidden = !Shop.canRestore();
@@ -1766,6 +1768,14 @@
     Store.set('sound', on);
     Sound.setEnabled(on);
     AdMob?.setMuted(!on);
+    renderSettings();
+  });
+
+  // The spells over the board and the glowing power-up buttons.
+  const showEffects = () => document.body.classList.toggle('effects-off', !Store.get('effects'));
+  effectsToggle.addEventListener('click', () => {
+    Store.set('effects', !Store.get('effects'));
+    showEffects();
     renderSettings();
   });
 
@@ -1803,9 +1813,11 @@
   Shop.onChange(renderSettings);
 
   Sound.setEnabled(Store.get('sound'));
+  showEffects();
   // The app's saved settings arrive a moment after it opens.
   Store.ready.then(() => {
     Sound.setEnabled(Store.get('sound'));
+    showEffects();
     renderSettings();
   });
 
@@ -2239,7 +2251,8 @@
 
   const fxEl = document.getElementById('fx');
   const boardEl = document.querySelector('.board');
-  const lessMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // Power-Up Effects can be turned off in Settings.
+  const effectsOff = () => !Store.get('effects');
 
   // One piece of an effect: a box the size of a square, placed like a piece,
   // gone after `ms`. `look` picks its colour: a tier, 'gold' or 'ice'.
@@ -2359,7 +2372,7 @@
   // A golden pillar of light, a burst of stars and a jolt: a new king.
   let crownedByPowerUp = null; // the square the Crown power-up just used, if any
   function crownBurst(square) {
-    if (lessMotion()) return;
+    if (effectsOff()) return;
     fx(square, 'circle', 1000, 'gold');
     fx(square, 'pillar', 1300, 'gold');
     fx(square, 'flare', 900, 'gold');
@@ -2373,7 +2386,7 @@
   // The spell for a power-up, on top of the piece's own little animation.
   // Every one opens with a rune circle in its tier's colour.
   function spell(action, color) {
-    if (lessMotion()) return;
+    if (effectsOff()) return;
     const { ability, select, dest } = action;
     const tier = tierOf(ability);
     const at = dest || select;

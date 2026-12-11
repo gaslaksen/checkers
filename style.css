@@ -849,17 +849,15 @@ a.menu-back {
   }
 }
 
-/* People who've asked their device for less motion get the plain moves:
-   no spells, and auras that stay still. */
-@media (prefers-reduced-motion: reduce) {
-  .fx { display: none; }
-  .piece.new-king::before,
-  .piece.shielded::after,
-  .piece.frozen .disc,
-  .slot[data-ability],
-  .slot[data-ability]::before,
-  .slot[data-ability]::after { animation: none !important; }
-}
+/* With Power-Up Effects off in Settings, it's the plain moves: no spells,
+   and the auras stay still. */
+body.effects-off .fx { display: none; }
+body.effects-off .piece.new-king::before,
+body.effects-off .piece.shielded::after,
+body.effects-off .piece.frozen .disc,
+body.effects-off .slot[data-ability],
+body.effects-off .slot[data-ability]::before,
+body.effects-off .slot[data-ability]::after { animation: none !important; }
 
 /* Squares you can pick while using an ability */
 .square.pickable::before {
