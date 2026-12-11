@@ -1454,6 +1454,9 @@
         ? `<span class="panel-message tier-${message.tier}" data-msg="${message.id}">${message.text}</span>`
         : '';
 
+    // The ? only on the panels of players on this device: not the bot's,
+    // and not the other player's online. Theirs keeps an empty space the
+    // same size, so the boxes beside it stay the same size as yours.
     const comeback = game.comeback[color];
     const trackHelp =
       'Every jump earns an ability: ' +
@@ -1472,7 +1475,7 @@
         </div>
       </div>
       <div class="abilities">${buttons.join('')}
-        ${mode === 'bot' && !isHuman(color) ? '' : `<button type="button" class="slot help" title="What do these do?" aria-label="Ability guide" ${stopped() ? 'disabled' : ''}>?</button>`}
+        ${!isHuman(color) ? '<span class="slot help spacer" aria-hidden="true"></span>' : `<button type="button" class="slot help" title="What do these do?" aria-label="Ability guide" ${stopped() ? 'disabled' : ''}>?</button>`}
       </div>
       <div class="panel-line">${line}</div>`;
   }

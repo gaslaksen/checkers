@@ -1089,6 +1089,7 @@ body.effects-off .slot[data-ability]::after { animation: none !important; }
   color: var(--muted);
   font-weight: 700;
 }
+.slot.help.spacer { visibility: hidden; }
 
 .panel-line {
   /* Fixed height: the panel never changes size, so the board never moves. */
