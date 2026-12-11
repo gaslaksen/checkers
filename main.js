@@ -257,7 +257,7 @@
   });
 
   document.getElementById('play-bot').addEventListener('click', () => showMenuPage('difficulty'));
-  document.getElementById('how-to-play').addEventListener('click', showGuide);
+  document.getElementById('how-to-play').addEventListener('click', () => showGuide());
   document.getElementById('open-settings').addEventListener('click', showSettings);
   document.getElementById('play-tooeasy').addEventListener('click', () => {
     screenFlash('tint-gold');
