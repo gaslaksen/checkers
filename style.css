@@ -625,13 +625,13 @@ a.menu-back {
 .tile-teleport.pair-b .bh-disk { animation-direction: reverse; }
 @keyframes disk-swirl { to { --swirl: 360deg; } }
 
-/* Ink: a blue-black splat, flicked droplets round it, and a little shine. */
+/* Glue: a white splat, flicked droplets round it, and a little shine. */
 .tile-trap::before {
   inset: 0;
   border-radius: 0;
-  --ink: #120f22;
+  --ink: #f6f3e8;
   background:
-    radial-gradient(circle at 44% 42%, rgba(255, 255, 255, 0.4) 0 4%, transparent 6%),
+    radial-gradient(circle at 44% 42%, #fff 0 4%, transparent 6%),
     radial-gradient(circle at 50% 52%, var(--ink) 0 27%, transparent 28%),
     radial-gradient(circle at 33% 40%, var(--ink) 0 15%, transparent 16%),
     radial-gradient(circle at 66% 66%, var(--ink) 0 14%, transparent 15%),
@@ -645,19 +645,20 @@ a.menu-back {
     radial-gradient(circle at 50% 93%, var(--ink) 0 2.5%, transparent 3.5%),
     radial-gradient(circle at 78% 52%, var(--ink) 0 6%, transparent 7%),
     radial-gradient(circle at 22% 56%, var(--ink) 0 5%, transparent 6%);
-  filter: drop-shadow(0 0 1px rgba(160, 170, 255, 0.35));
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
 }
 .tile-trap .tile-core { display: none; }
 
-/* A piece stuck in ink: splattered with it until it can move again. */
+/* A piece stuck in glue: splattered with it until it can move again. */
 .piece.trapped .disc::after {
   content: "";
   position: absolute;
   inset: -6%;
   border-radius: 50%;
-  --ink: rgba(18, 15, 34, 0.92);
+  --ink: rgba(248, 245, 234, 0.95);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
   background:
-    radial-gradient(circle at 46% 40%, rgba(255, 255, 255, 0.35) 0 4%, transparent 6%),
+    radial-gradient(circle at 46% 40%, #fff 0 4%, transparent 6%),
     radial-gradient(circle at 52% 50%, var(--ink) 0 22%, transparent 23%),
     radial-gradient(circle at 34% 60%, var(--ink) 0 13%, transparent 14%),
     radial-gradient(circle at 68% 36%, var(--ink) 0 11%, transparent 12%),
@@ -667,8 +668,8 @@ a.menu-back {
     radial-gradient(circle at 48% 88%, var(--ink) 0 4%, transparent 5%);
 }
 .fx-p.ink {
-  background: #120f22;
-  box-shadow: 0 0 1px rgba(160, 170, 255, 0.5);
+  background: #f6f3e8;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
 }
 
 /* With Power-Up Effects off, the tiles keep still too. */
