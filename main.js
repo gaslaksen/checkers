@@ -1764,6 +1764,8 @@
 
   const soundToggle = document.getElementById('toggle-sound');
   const effectsToggle = document.getElementById('toggle-effects');
+  const adsToggle = document.getElementById('toggle-ads');
+  const playerIdBtn = document.getElementById('player-id');
   const removeAdsBtn = document.getElementById('remove-ads');
   const restoreBtn = document.getElementById('restore-purchases');
   const adPrivacyBtn = document.getElementById('ad-privacy');
@@ -1782,6 +1784,12 @@
     const on = Store.get('sound');
     soundToggle.setAttribute('aria-checked', String(on));
     effectsToggle.setAttribute('aria-checked', String(Store.get('effects')));
+    adsToggle.hidden = !Ads.isAdmin();
+    adsToggle.setAttribute('aria-checked', String(!Store.get('adsOff')));
+    // Your Game Center ID, to send me if you're to be made an admin.
+    const id = GameCenter.id();
+    playerIdBtn.hidden = !id;
+    if (id) playerIdBtn.innerHTML = `Game Center ID <code>${escapeHtml(id)}</code> <small>tap to copy</small>`;
     removeAdsBtn.hidden = !Shop.canBuy();
     if (Shop.price()) removeAdsBtn.querySelector('small').textContent = `No more ads between games · ${Shop.price()}`;
     restoreBtn.hidden = !Shop.canRestore();
@@ -1804,6 +1812,25 @@
     AdMob?.setMuted(!on);
     renderSettings();
   });
+
+  // Admins only: ads on or off.
+  adsToggle.addEventListener('click', () => {
+    if (!Ads.isAdmin()) return;
+    Store.set('adsOff', !Store.get('adsOff'));
+    renderSettings();
+  });
+
+  playerIdBtn.addEventListener('click', async () => {
+    const id = GameCenter.id();
+    if (!id) return;
+    try {
+      await navigator.clipboard.writeText(id);
+      shopSays('Copied your Game Center ID.');
+    } catch (e) {
+      shopSays(`Your Game Center ID is ${id}`);
+    }
+  });
+  GameCenter.ready.then(renderSettings); // the ID arrives once signed in
 
   // The spells over the board and the glowing power-up buttons.
   const showEffects = () => document.body.classList.toggle('effects-off', !Store.get('effects'));
@@ -2500,20 +2527,20 @@
   const rerollBtn = document.getElementById('reward-reroll');
   const freeRerolls = () => Store.get('rerolls');
   const canReroll = (color) => mode !== 'online' && game.canReroll(color)
-    && (freeRerolls() > 0 || Ads.available('rewarded'));
+    && (freeRerolls() > 0 || Ads.adFree() || Ads.available('rewarded'));
 
   function labelReroll() {
     const free = freeRerolls();
     rerollBtn.innerHTML = free > 0
       ? `🎲 Reroll <small>· ${free} free</small>`
-      : '🎲 Reroll <small>· watch an ad</small>';
+      : Ads.adFree() ? '🎲 Reroll' : '🎲 Reroll <small>· watch an ad</small>';
   }
 
   async function rerollReward() {
     const color = rewardColor;
     const mySession = session;
     const free = freeRerolls() > 0;
-    if (!free) {
+    if (!free && !Ads.adFree()) {
       rerollBtn.disabled = true;
       const watched = await Ads.rewarded('reroll');
       rerollBtn.disabled = false;

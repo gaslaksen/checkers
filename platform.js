@@ -35,19 +35,23 @@ if (typeof module !== 'undefined') module.exports = { IS_APP, nativePlugin, Hapt
 // Game Center expects, so it's usually done before anyone needs it. The
 // website has no Game Center, so there nobody is signed in. The native side
 // is ios/App/App/GameCenterPlugin.swift.
+//
+// player() is what's shown to other players, so it's only the name and
+// picture. id() is the player's team player ID, which stays on this phone:
+// it's for recognising friends given admin (see ADMIN_IDS in main.js).
 const GameCenter = (() => {
   let you = null; // { name, photo } once signed in
+  let id = null;
 
   const plugin = nativePlugin('GameCenter');
-  if (plugin) {
-    plugin.signIn()
-      .then((info) => {
-        if (info && info.signedIn && info.name) you = { name: info.name, photo: info.photo || null };
-      })
-      .catch(() => {}); // not signed in: play on without a name
-  }
+  const ready = !plugin ? Promise.resolve() : plugin.signIn()
+    .then((info) => {
+      if (info && info.signedIn && info.name) you = { name: info.name, photo: info.photo || null };
+      if (info && info.signedIn && typeof info.id === 'string') id = info.id;
+    })
+    .catch(() => {}); // not signed in: play on without a name
 
-  return { player: () => you };
+  return { player: () => you, id: () => id, ready };
 })();
 
 // A player as sent by someone else's device: only a name, and a picture only

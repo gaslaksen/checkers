@@ -180,9 +180,11 @@ const AdMob = (() => {
     askTracking: () => !Store.get('removeAds'),
   });
   Ads.use(network);
-  Store.ready.then(() => {
+  // Waits for Game Center too, so an admin with ads off is never asked
+  // about ads at all.
+  Promise.all([Store.ready, GameCenter.ready]).then(() => {
     network.setMuted(!Store.get('sound'));
-    if (Store.get('gamesPlayed') >= Ads.FREE_GAMES) network.warmUp();
+    if (Store.get('gamesPlayed') >= Ads.FREE_GAMES && !Ads.adFree()) network.warmUp();
   });
   return network;
 })();

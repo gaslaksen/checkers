@@ -26,6 +26,15 @@ const Ads = (() => {
   let network = null;
   let showing = false; // one at a time, however fast the taps come
 
+  // Friends given admin, by Game Center team player ID (shown in Settings,
+  // where they can copy it). An admin gets a switch in Settings that turns
+  // ads off altogether: no ads between games, and rerolls and game reviews
+  // without one. IDs, not names: a name can be changed to anything, an ID
+  // can't.
+  const ADMIN_IDS = [];
+  const isAdmin = () => typeof GameCenter !== 'undefined' && ADMIN_IDS.includes(GameCenter.id());
+  const adFree = () => isAdmin() && Store.get('adsOff');
+
   function use(adNetwork) {
     network = adNetwork;
   }
@@ -33,7 +42,7 @@ const Ads = (() => {
   // 'interstitial' (between games), 'rewarded' (a reroll) or 'review' (a
   // game review, a rewarded ad with its own ad unit).
   function available(kind) {
-    if (!network || showing) return false;
+    if (!network || showing || adFree()) return false;
     if (kind === 'interstitial' && Store.get('removeAds')) return false;
     if (!['interstitial', 'rewarded', 'review'].includes(kind)) return false;
     try {
@@ -63,6 +72,7 @@ const Ads = (() => {
   // Call only between games. Resolves once any ad is gone, straight away
   // if there wasn't one.
   async function betweenGames() {
+    if (adFree()) return false;
     if (network?.warmUp && Store.get('gamesPlayed') >= FREE_GAMES) {
       try {
         await network.warmUp();
@@ -84,7 +94,7 @@ const Ads = (() => {
     return show(kind, reason);
   }
 
-  return { use, available, betweenGames, rewarded, FREE_GAMES, GAMES_BETWEEN };
+  return { use, available, betweenGames, rewarded, isAdmin, adFree, ADMIN_IDS, FREE_GAMES, GAMES_BETWEEN };
 })();
 
 if (typeof module !== 'undefined') module.exports = { Ads };

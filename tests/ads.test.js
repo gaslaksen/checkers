@@ -39,6 +39,33 @@ function fresh(network = null) {
 }
 
 module.exports = {
+  async 'an admin can turn ads off; nobody else can'() {
+    const net = fakeNetwork();
+    fresh(net);
+    Store.set('gamesPlayed', 10);
+    Store.set('adsOff', true); // left switched off, but not an admin
+    globalThis.GameCenter = { id: () => 'T:_friend' };
+    try {
+      assert.strictEqual(Ads.isAdmin(), false);
+      assert.strictEqual(Ads.available('interstitial'), true, 'ads as usual');
+
+      Ads.ADMIN_IDS.push('T:_friend');
+      assert.strictEqual(Ads.isAdmin(), true);
+      assert.strictEqual(Ads.adFree(), true);
+      assert.strictEqual(await Ads.betweenGames(), false, 'no ad between games');
+      assert.strictEqual(Ads.available('rewarded'), false, 'nor any other');
+      assert.deepStrictEqual(net.shown, []);
+
+      Store.set('adsOff', false); // switched back on
+      assert.strictEqual(Ads.adFree(), false);
+      assert.strictEqual(Ads.available('interstitial'), true);
+    } finally {
+      Ads.ADMIN_IDS.length = 0;
+      delete globalThis.GameCenter;
+      fresh();
+    }
+  },
+
   async 'on the web nothing is available and nothing shows'() {
     fresh();
     assert.strictEqual(Ads.available('interstitial'), false);

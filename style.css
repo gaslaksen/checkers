@@ -1773,6 +1773,18 @@ body.effects-off .slot[data-ability]::after { animation: none !important; }
 .review-arrows .head.jump { fill: #ffd23f; stroke: none; }
 @keyframes arrow-in { from { opacity: 0; } }
 
+/* Your Game Center ID in Settings, to copy and send if you're made an admin. */
+.player-id {
+  margin: 0;
+  padding: 4px 8px;
+  border: none;
+  background: none;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.player-id code { font-size: 0.75rem; color: var(--text); }
+.player-id small { display: block; }
+
 /* ---------- Notices ---------- */
 /* A note that drops in at the top of the screen: a daily reroll, say. */
 .notice {

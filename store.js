@@ -22,6 +22,7 @@ const Store = (() => {
     gamesPlayed: 0, // finished games, any mode; ads pace themselves by it
     lastAdAt: 0, // gamesPlayed when the last between-games ad was shown
     removeAds: false, // bought once: no more between-games ads
+    adsOff: false, // admins only (see Ads.isAdmin): no ads at all
     rerolls: 0, // free rerolls saved up: one for each day you play, up to MAX_REROLLS
     rerollDay: '', // the last day one was given, like '2026-12-11'
     stats: {}, // bot level -> { wins, losses, draws }

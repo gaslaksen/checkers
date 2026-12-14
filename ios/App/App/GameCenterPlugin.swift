@@ -60,9 +60,17 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     // Their name, and their picture made small enough to send to a friend.
+    // Also their team player ID: Apple's code for this player across this
+    // developer's games, which never changes and can't be made up. The game
+    // keeps it on the phone, to recognise friends given admin; it never
+    // sends it anywhere.
     private func describe(_ player: GKLocalPlayer, then done: @escaping ([String: Any]) -> Void) {
         player.loadPhoto(for: .small) { image, _ in
-            var info: [String: Any] = ["signedIn": true, "name": player.displayName]
+            var info: [String: Any] = [
+                "signedIn": true,
+                "name": player.displayName,
+                "id": player.teamPlayerID
+            ]
             if let image = image, let photo = Self.thumbnail(image) {
                 info["photo"] = "data:image/jpeg;base64," + photo.base64EncodedString()
             }
