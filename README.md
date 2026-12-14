@@ -123,10 +123,10 @@ stops them. The website has no ads.
 Every few turns a tile turns up on a random empty square (`tickTiles` in
 game.js), at most three at a time, each lasting about six rounds:
 
-- **Teleport pads** come in linked pairs, drawn as spinning blue portals: a
-  piece that ends its move on one warps to the other, if it's free, with the
-  Swap power-up's animation.
-- **Glue** holds the piece that lands in it through its owner's next turn.
+- **Teleport pads** come in linked pairs, drawn as little blue black holes
+  with spinning accretion disks: a piece that ends its move on one warps to
+  the other, if it's free, with the Swap power-up's animation.
+- **Ink** holds the piece that lands in it through its owner's next turn.
 
 A new tile glows for a turn before it works. Only the end of a move sets one
 off, so a piece in the middle of a multi-jump passes over; a piece pushed or

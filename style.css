@@ -574,73 +574,106 @@ a.menu-back {
 @keyframes tile-warn { 50% { opacity: 0.3; } }
 @keyframes tile-fade { 50% { opacity: 0.45; } }
 
-/* Teleport pad: a spinning blue portal, a bright eye in the middle. A
-   second pair spins the other way, to tell them apart. */
+/* Teleport pad: a little blue black hole. A thin, flat accretion disk
+   spins round it (the back half behind the hole, the front half across
+   it), the hole is black with a bright rim, and the disk's light bends up
+   over the top. A second pair spins the other way, to tell them apart. */
+@property --swirl {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
 .tile-teleport::before {
-  background:
-    conic-gradient(from 0deg, #1e6bff, #7fd4ff 12%, transparent 25%, #1e6bff 38%, #7fd4ff 50%,
-      transparent 62%, #1e6bff 75%, #7fd4ff 88%, #1e6bff);
-  -webkit-mask: radial-gradient(circle, transparent 22%, #000 28%, #000 64%, transparent 70%);
-  mask: radial-gradient(circle, transparent 22%, #000 28%, #000 64%, transparent 70%);
-  filter: drop-shadow(0 0 6px #3d8bff) drop-shadow(0 0 1px rgba(0, 0, 0, 0.6));
-  animation: pad-spin 1.6s linear infinite;
+  /* the glow of the disk's far side, bent up and over the hole */
+  inset: 18%;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 52%, rgba(150, 210, 255, 0.9) 58%,
+    rgba(47, 123, 255, 0.55) 66%, transparent 76%);
+  -webkit-mask: linear-gradient(#000 45%, transparent 60%);
+  mask: linear-gradient(#000 45%, transparent 60%);
+  filter: blur(0.6px);
 }
-.tile-teleport.pair-b::before { animation-direction: reverse; }
-.tile-teleport .tile-core {
-  inset: 26%;
-  background: radial-gradient(circle, #fff 10%, #8fd8ff 40%, #1e6bff 70%, transparent 72%);
-  box-shadow: 0 0 10px #3d8bff;
-  animation: pad-pulse 1.6s ease-in-out infinite;
-}
-@keyframes pad-spin { to { transform: rotate(360deg); } }
-@keyframes pad-pulse { 50% { transform: scale(0.8); opacity: 0.8; } }
-
-/* Glue: a glossy, lumpy puddle. */
-.tile-trap::before {
-  inset: 10% 8%;
-  border-radius: 46% 54% 42% 58% / 55% 45% 55% 45%;
-  background: radial-gradient(circle at 34% 30%, #fff 0 8%, rgba(255, 252, 235, 0.95) 14%,
-    rgba(244, 236, 196, 0.92) 55%, rgba(214, 198, 130, 0.9));
-  box-shadow: inset 0 -3px 5px rgba(140, 115, 40, 0.35), 0 2px 3px rgba(0, 0, 0, 0.35);
-  animation: glue-wobble 2.6s ease-in-out infinite;
-}
-.tile-trap .tile-core {
-  /* a second lump, off to one side */
-  width: 28%;
+.bh-disk {
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  top: 38%;
   height: 24%;
-  right: 10%;
-  bottom: 14%;
-  border-radius: 50% 45% 55% 50%;
-  background: radial-gradient(circle at 35% 30%, #fff 0 15%, rgba(240, 230, 185, 0.95) 60%);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  border-radius: 50%;
+  background: conic-gradient(from var(--swirl), #e8f6ff, #5ab0ff 15%, #1e5bff 30%, #9fd4ff 45%,
+    #ffffff 55%, #3d8bff 70%, #0d3fd1 85%, #e8f6ff);
+  -webkit-mask: radial-gradient(ellipse, transparent 30%, #000 42%, #000 68%, transparent 71%);
+  mask: radial-gradient(ellipse, transparent 30%, #000 42%, #000 68%, transparent 71%);
+  filter: drop-shadow(0 0 4px #3d8bff);
+  transform: rotate(-10deg);
+  animation: disk-swirl 1.4s linear infinite;
 }
-@keyframes glue-wobble {
-  50% { border-radius: 54% 46% 58% 42% / 45% 55% 45% 55%; transform: scale(1.04, 0.97); }
+/* The near half of the disk, across the front of the hole. */
+.bh-disk.front {
+  z-index: 2;
+  clip-path: inset(50% 0 0 0);
 }
+.bh-hole {
+  position: relative;
+  z-index: 1;
+  width: 34%;
+  height: 34%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #000 62%, #02040c 70%);
+  box-shadow: 0 0 0 1.5px rgba(190, 228, 255, 0.95), 0 0 6px 1px #3d8bff, 0 0 14px #1e5bff;
+}
+.tile-teleport.pair-b .bh-disk { animation-direction: reverse; }
+@keyframes disk-swirl { to { --swirl: 360deg; } }
 
-/* A piece stuck in glue: a dollop over it, dripping down its side. */
+/* Ink: a blue-black splat, flicked droplets round it, and a little shine. */
+.tile-trap::before {
+  inset: 0;
+  border-radius: 0;
+  --ink: #120f22;
+  background:
+    radial-gradient(circle at 44% 42%, rgba(255, 255, 255, 0.4) 0 4%, transparent 6%),
+    radial-gradient(circle at 50% 52%, var(--ink) 0 27%, transparent 28%),
+    radial-gradient(circle at 33% 40%, var(--ink) 0 15%, transparent 16%),
+    radial-gradient(circle at 66% 66%, var(--ink) 0 14%, transparent 15%),
+    radial-gradient(circle at 67% 35%, var(--ink) 0 11%, transparent 12%),
+    radial-gradient(circle at 37% 69%, var(--ink) 0 11%, transparent 12%),
+    radial-gradient(circle at 16% 24%, var(--ink) 0 4.5%, transparent 5.5%),
+    radial-gradient(circle at 86% 20%, var(--ink) 0 3.5%, transparent 4.5%),
+    radial-gradient(circle at 88% 79%, var(--ink) 0 4.5%, transparent 5.5%),
+    radial-gradient(circle at 12% 82%, var(--ink) 0 3%, transparent 4%),
+    radial-gradient(circle at 54% 9%, var(--ink) 0 3%, transparent 4%),
+    radial-gradient(circle at 50% 93%, var(--ink) 0 2.5%, transparent 3.5%),
+    radial-gradient(circle at 78% 52%, var(--ink) 0 6%, transparent 7%),
+    radial-gradient(circle at 22% 56%, var(--ink) 0 5%, transparent 6%);
+  filter: drop-shadow(0 0 1px rgba(160, 170, 255, 0.35));
+}
+.tile-trap .tile-core { display: none; }
+
+/* A piece stuck in ink: splattered with it until it can move again. */
 .piece.trapped .disc::after {
   content: "";
   position: absolute;
-  left: 4%;
-  right: 4%;
-  top: 46%;
-  bottom: -14%;
-  border-radius: 40% 60% 50% 50% / 30% 30% 70% 70%;
+  inset: -6%;
+  border-radius: 50%;
+  --ink: rgba(18, 15, 34, 0.92);
   background:
-    radial-gradient(circle at 30% 20%, #fff 0 7%, transparent 9%),
-    radial-gradient(ellipse 14% 40% at 78% 92%, rgba(244, 236, 196, 0.95) 60%, transparent 62%),
-    linear-gradient(rgba(255, 252, 235, 0.92), rgba(232, 220, 165, 0.92));
-  box-shadow: inset 0 -2px 4px rgba(140, 115, 40, 0.35), 0 1px 2px rgba(0, 0, 0, 0.4);
+    radial-gradient(circle at 46% 40%, rgba(255, 255, 255, 0.35) 0 4%, transparent 6%),
+    radial-gradient(circle at 52% 50%, var(--ink) 0 22%, transparent 23%),
+    radial-gradient(circle at 34% 60%, var(--ink) 0 13%, transparent 14%),
+    radial-gradient(circle at 68% 36%, var(--ink) 0 11%, transparent 12%),
+    radial-gradient(circle at 70% 70%, var(--ink) 0 8%, transparent 9%),
+    radial-gradient(circle at 24% 28%, var(--ink) 0 5%, transparent 6%),
+    radial-gradient(circle at 86% 54%, var(--ink) 0 4%, transparent 5%),
+    radial-gradient(circle at 48% 88%, var(--ink) 0 4%, transparent 5%);
 }
-.fx-p.glue {
-  background: radial-gradient(circle at 35% 30%, #fff 0 20%, rgba(240, 230, 185, 0.95) 60%);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+.fx-p.ink {
+  background: #120f22;
+  box-shadow: 0 0 1px rgba(160, 170, 255, 0.5);
 }
 
 /* With Power-Up Effects off, the tiles keep still too. */
 body.effects-off .tile::before,
-body.effects-off .tile .tile-core { animation: none !important; }
+body.effects-off .tile .bh-disk { animation: none !important; }
 
 /* ---------- Power-up effects ----------
    Spells drawn over the board when a power-up is used: a rune circle in the

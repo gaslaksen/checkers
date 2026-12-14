@@ -84,7 +84,7 @@ const shapeMask = (shape) => {
 // Special tiles that turn up during a game (when tilesOn is set):
 // - teleport: two linked pads; a piece that ends its move on one warps to
 //   the other, if it's free.
-// - trap: a patch of glue that holds the piece that lands in it through its
+// - trap: a splat of ink that holds the piece that lands in it through its
 //   owner's next turn.
 // A new tile glows for a turn (armed: false) before it does anything, so
 // nobody walks onto one they couldn't see coming. Counted in turns, one
