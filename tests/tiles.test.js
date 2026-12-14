@@ -4,7 +4,7 @@
 
 const assert = require('assert');
 const { Bot, CheckersGame, RED, BLACK, emptyGame, put, botTurn, engine } = require('./helpers');
-const { TILE_FIRST, TILE_EVERY, TILE_LIFE } = engine;
+const { TILE_FIRST, TILE_EVERY, TILE_LIFE, TILE_MAX } = engine;
 
 // A position with tiles switched on, and a tile placed by hand.
 function withTile(game, kind, at, extra = {}) {
@@ -36,7 +36,7 @@ module.exports = {
     assert(on.tiles.every((t) => t.armed), 'working a turn later');
   },
 
-  'never more than three at once, and old ones fade'() {
+  'never more than two at once, and old ones fade'() {
     const game = new CheckersGame();
     game.tilesOn = true;
     let most = 0;
@@ -46,7 +46,7 @@ module.exports = {
       most = Math.max(most, groups);
       for (const t of game.tiles) assert(t.life <= TILE_LIFE);
     }
-    assert(most <= 3, `at most three: saw ${most}`);
+    assert(most <= TILE_MAX, `at most two: saw ${most}`);
     assert(most >= 2, 'more than one at times');
   },
 
@@ -60,7 +60,7 @@ module.exports = {
     assert.strictEqual(result.tile.kind, 'teleport');
     assert.strictEqual(game.board[4][3], null);
     assert.strictEqual(game.board[3][6].color, RED, 'it came out of the other pad');
-    assert.strictEqual(game.tiles.length, 2, 'pads stay for the next one');
+    assert.strictEqual(game.tiles.length, 0, 'both pads go once used');
   },
 
   'no teleport when someone is on the other pad'() {

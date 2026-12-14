@@ -93,7 +93,7 @@ const TILE_KINDS = ['teleport', 'trap'];
 const TILE_FIRST = 6; // turns before the first one
 const TILE_EVERY = 6; // turns between new ones
 const TILE_LIFE = 12; // turns a tile lasts once it's working
-const TILE_MAX = 3; // on the board at once (a pair of pads counts as one)
+const TILE_MAX = 2; // on the board at once (a pair of pads counts as one)
 
 const DIAGONALS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
 
@@ -674,12 +674,13 @@ class CheckersGame {
         event.promoted = true;
         this.madeProgress = true;
       }
+      this.tiles = this.tiles.filter((t) => t.link !== tile.link); // pads work once
     } else if (tile.kind === 'trap') {
       // Through its owner's next turn: if it's their turn now, that's the
       // one after this.
       piece.stuck = piece.color === this.turn ? 2 : 1;
       piece.frozen = true;
-      this.tiles = this.tiles.filter((t) => t !== tile); // a trap springs once
+      this.tiles = this.tiles.filter((t) => t !== tile); // glue works once
     }
     this.lastTile = event;
     return event;

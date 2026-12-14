@@ -2718,7 +2718,7 @@
     `You can send an emote too — tap the <span class="guide-smiley" role="img" aria-label="smiley face">🙂</span> at the top of the screen.`,
     'Playing online: one of you creates a game and shares the code, the other taps Join Game and types it in — like RNDY.',
     'Want a different board? Tap the two checkers above the title to switch them, and you can choose a board size and shape before each game.',
-    'Special tiles turn up as you play. 🌀 Teleport pads: end a move on one and your piece warps to the other. Glue holds a piece that lands in it through its next turn. A new tile glows for a turn before it works. In bot games you can switch them off in Settings.',
+    'Special tiles turn up as you play. 🌀 Teleport pads: end a move on one and your piece warps to the other. Glue holds a piece that lands in it through its next turn. Each tile works once, then vanishes. A new tile glows for a turn before it works. In bot games you can switch them off in Settings.',
     // Only the website needs telling how to stay on your phone.
     !IS_APP && 'To keep it on your phone: Android — Install from the menu; iPhone — Share, then Add to Home Screen.',
   ].filter(Boolean);

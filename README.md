@@ -121,13 +121,15 @@ stops them. The website has no ads.
 ### Special tiles
 
 Every few turns a tile turns up on a random empty square (`tickTiles` in
-game.js), at most three at a time, each lasting about six rounds:
+game.js), at most two at a time, each lasting about six rounds or until
+it's used:
 
 - **Teleport pads** come in linked pairs, drawn as wormhole mouths, a
   swirling light blue ring round a black middle: a piece that ends its move on one warps to
-  the other, if it's free, with the Swap power-up's animation.
+  the other, if it's free, with the Swap power-up's animation. Both pads
+  then vanish.
 - **Glue**, a white splat, holds the piece that lands in it through its
-  owner's next turn.
+  owner's next turn, and is used up.
 
 A new tile glows for a turn before it works. Only the end of a move sets one
 off, so a piece in the middle of a multi-jump passes over; a piece pushed or
