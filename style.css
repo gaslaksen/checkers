@@ -559,14 +559,14 @@ a.menu-back {
   transition: opacity 400ms ease;
   animation: tile-in 500ms ease-out both;
 }
-.tile::before {
+.tile::before,
+.tile-core {
   content: "";
   position: absolute;
-  inset: 8%;
   border-radius: 50%;
 }
-.tile-icon { position: relative; font-size: 48cqw; line-height: 1; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
-.tile.warming { opacity: 0.45; }
+.tile::before { inset: 6%; }
+.tile.warming { opacity: 0.4; }
 .tile.warming::before { animation: tile-warn 900ms ease-in-out infinite; }
 .tile.fading { animation: tile-fade 700ms steps(2, end) infinite; }
 .tile.gone { opacity: 0; }
@@ -574,60 +574,73 @@ a.menu-back {
 @keyframes tile-warn { 50% { opacity: 0.3; } }
 @keyframes tile-fade { 50% { opacity: 0.45; } }
 
-/* Teleport pad: a swirling portal. Each pair has its own colour. */
-.tile-teleport { --pad: #a26bff; }
-.tile-teleport.pair-b { --pad: #36c6ff; }
+/* Teleport pad: a spinning blue portal, a bright eye in the middle. A
+   second pair spins the other way, to tell them apart. */
 .tile-teleport::before {
-  background: conic-gradient(var(--pad), transparent 30%, var(--pad) 50%, transparent 80%, var(--pad));
-  -webkit-mask: radial-gradient(circle, transparent 30%, #000 34%, #000 66%, transparent 70%);
-  mask: radial-gradient(circle, transparent 30%, #000 34%, #000 66%, transparent 70%);
-  filter: drop-shadow(0 0 6px var(--pad));
-  animation: pad-spin 2.4s linear infinite;
+  background:
+    conic-gradient(from 0deg, #1e6bff, #7fd4ff 12%, transparent 25%, #1e6bff 38%, #7fd4ff 50%,
+      transparent 62%, #1e6bff 75%, #7fd4ff 88%, #1e6bff);
+  -webkit-mask: radial-gradient(circle, transparent 22%, #000 28%, #000 64%, transparent 70%);
+  mask: radial-gradient(circle, transparent 22%, #000 28%, #000 64%, transparent 70%);
+  filter: drop-shadow(0 0 6px #3d8bff) drop-shadow(0 0 1px rgba(0, 0, 0, 0.6));
+  animation: pad-spin 1.6s linear infinite;
 }
-.tile-teleport::after {
-  content: "";
-  position: absolute;
-  inset: 30%;
-  border-radius: 50%;
-  background: radial-gradient(circle, #fff, var(--pad) 60%, transparent 70%);
-  opacity: 0.7;
+.tile-teleport.pair-b::before { animation-direction: reverse; }
+.tile-teleport .tile-core {
+  inset: 26%;
+  background: radial-gradient(circle, #fff 10%, #8fd8ff 40%, #1e6bff 70%, transparent 72%);
+  box-shadow: 0 0 10px #3d8bff;
+  animation: pad-pulse 1.6s ease-in-out infinite;
 }
 @keyframes pad-spin { to { transform: rotate(360deg); } }
+@keyframes pad-pulse { 50% { transform: scale(0.8); opacity: 0.8; } }
 
-/* Trap: jaws, in red, closing a little now and then. */
+/* Glue: a glossy, lumpy puddle. */
 .tile-trap::before {
-  border: 3px dashed rgba(255, 91, 79, 0.9);
-  box-shadow: 0 0 8px rgba(255, 91, 79, 0.6), inset 0 0 8px rgba(255, 91, 79, 0.4);
-  animation: trap-tense 2s ease-in-out infinite;
+  inset: 10% 8%;
+  border-radius: 46% 54% 42% 58% / 55% 45% 55% 45%;
+  background: radial-gradient(circle at 34% 30%, #fff 0 8%, rgba(255, 252, 235, 0.95) 14%,
+    rgba(244, 236, 196, 0.92) 55%, rgba(214, 198, 130, 0.9));
+  box-shadow: inset 0 -3px 5px rgba(140, 115, 40, 0.35), 0 2px 3px rgba(0, 0, 0, 0.35);
+  animation: glue-wobble 2.6s ease-in-out infinite;
 }
-@keyframes trap-tense { 50% { transform: scale(0.9) rotate(8deg); } }
-
-/* Mystery box: a gift bobbing in a golden glow. */
-.tile-box::before {
-  background: radial-gradient(circle, rgba(244, 207, 94, 0.55), transparent 70%);
-  animation: box-glow 1.6s ease-in-out infinite;
+.tile-trap .tile-core {
+  /* a second lump, off to one side */
+  width: 28%;
+  height: 24%;
+  right: 10%;
+  bottom: 14%;
+  border-radius: 50% 45% 55% 50%;
+  background: radial-gradient(circle at 35% 30%, #fff 0 15%, rgba(240, 230, 185, 0.95) 60%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
-.tile-box .tile-icon { animation: box-bob 1.6s ease-in-out infinite; }
-@keyframes box-glow { 50% { transform: scale(1.15); opacity: 0.7; } }
-@keyframes box-bob { 50% { transform: translateY(-8%) rotate(-6deg); } }
+@keyframes glue-wobble {
+  50% { border-radius: 54% 46% 58% 42% / 45% 55% 45% 55%; transform: scale(1.04, 0.97); }
+}
 
-/* A piece caught in a trap, until it can move again. */
+/* A piece stuck in glue: a dollop over it, dripping down its side. */
 .piece.trapped .disc::after {
-  content: "🪤";
+  content: "";
   position: absolute;
-  right: -10%;
-  bottom: -10%;
-  font-size: 42cqw;
-  line-height: 1;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+  left: 4%;
+  right: 4%;
+  top: 46%;
+  bottom: -14%;
+  border-radius: 40% 60% 50% 50% / 30% 30% 70% 70%;
+  background:
+    radial-gradient(circle at 30% 20%, #fff 0 7%, transparent 9%),
+    radial-gradient(ellipse 14% 40% at 78% 92%, rgba(244, 236, 196, 0.95) 60%, transparent 62%),
+    linear-gradient(rgba(255, 252, 235, 0.92), rgba(232, 220, 165, 0.92));
+  box-shadow: inset 0 -2px 4px rgba(140, 115, 40, 0.35), 0 1px 2px rgba(0, 0, 0, 0.4);
 }
-.piece.trapped .disc { box-shadow: 0 0 0 3px rgba(255, 91, 79, 0.85), 0 4px 0 rgba(0, 0, 0, 0.4); }
-
-.fx-cell.trap { color: #ff5b4f; }
+.fx-p.glue {
+  background: radial-gradient(circle at 35% 30%, #fff 0 20%, rgba(240, 230, 185, 0.95) 60%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
 
 /* With Power-Up Effects off, the tiles keep still too. */
 body.effects-off .tile::before,
-body.effects-off .tile .tile-icon { animation: none !important; }
+body.effects-off .tile .tile-core { animation: none !important; }
 
 /* ---------- Power-up effects ----------
    Spells drawn over the board when a power-up is used: a rune circle in the

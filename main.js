@@ -1384,12 +1384,11 @@
 
   // ---------- Special tiles ----------
 
-  // Teleport pads, traps and mystery boxes, drawn under the pieces (see
-  // landOn in game.js for what each does). A new one glows for a turn
-  // before it works.
+  // Teleport pads and glue traps, drawn under the pieces (see landOn in
+  // game.js for what each does). A new one glows for a turn before it works.
   const tilesEl = document.getElementById('tiles');
   const tileEls = new Map(); // tile id -> element
-  const TILE_ICONS = { teleport: '', trap: '🪤', box: '🎁' };
+
 
   function renderTiles() {
     const seen = new Set();
@@ -1399,7 +1398,7 @@
       if (!el) {
         el = document.createElement('div');
         el.className = `tile tile-${tile.kind}`;
-        el.innerHTML = `<span class="tile-icon">${TILE_ICONS[tile.kind]}</span>`;
+        el.innerHTML = '<span class="tile-core"></span>';
         tilesEl.appendChild(el);
         tileEls.set(tile.id, el);
       }
@@ -1436,32 +1435,22 @@
       toastBuffer = buffer;
     };
     if (event.kind === 'teleport') {
+      // The same as Swap: portals at both ends, a beam between, and the
+      // piece blinking out of one and into the other.
       Sound.play('abilitySwap');
       say(`🌀 ${who} teleported!`, 'rare');
+      spell({ ability: 'swap', select: event.at, dest: event.to }, event.color);
       teleport(elementAt(event.to), event.at, event.to);
-      if (!effectsOff()) {
-        fx(event.at, 'portal', 900, 'rare');
-        fx(event.to, 'portal', 900, 'rare');
-        beam(event.at, event.to);
-      }
     } else if (event.kind === 'trap') {
       Sound.play('abilityFreeze');
-      say(`🪤 ${who} stepped in a trap: stuck for a turn`, 'common');
+      say(`${who} is stuck in glue for a turn`, 'common');
       animate(elementAt(event.at), [
         { transform: 'scale(1)' },
         { transform: 'scale(0.82, 0.9)', offset: 0.3 },
         { transform: 'scale(1)' },
       ], { duration: 360, easing: 'ease-out' });
       if (!effectsOff()) {
-        fx(event.at, 'wave', 800, 'trap');
-        shake(2);
-      }
-    } else if (event.kind === 'box') {
-      Sound.play('rewardRare');
-      say(`🎁 ${who} opened a mystery box!`, 'epic');
-      if (!effectsOff()) {
-        fx(event.at, 'flare', 900, 'gold');
-        burst(event.at, { count: 16, kind: 'star', look: 'gold', size: 40, spread: 1.1 });
+        burst(event.at, { count: 10, kind: 'glue', size: 16, spread: 0.5, t: 600 });
       }
     }
     if (event.promoted) celebrateCrownings();
@@ -2725,7 +2714,7 @@
     `You can send an emote too — tap the <span class="guide-smiley" role="img" aria-label="smiley face">🙂</span> at the top of the screen.`,
     'Playing online: one of you creates a game and shares the code, the other taps Join Game and types it in — like RNDY.',
     'Want a different board? Tap the two checkers above the title to switch them, and you can choose a board size and shape before each game.',
-    'Special tiles turn up as you play. 🌀 Teleport pads: end a move on one and your piece warps to the other. 🪤 Traps hold a piece through its next turn. 🎁 Mystery boxes give you a power-up. A new tile glows for a turn before it works. In bot games you can switch them off in Settings.',
+    'Special tiles turn up as you play. 🌀 Teleport pads: end a move on one and your piece warps to the other. Glue holds a piece that lands in it through its next turn. A new tile glows for a turn before it works. In bot games you can switch them off in Settings.',
     // Only the website needs telling how to stay on your phone.
     !IS_APP && 'To keep it on your phone: Android — Install from the menu; iPhone — Share, then Add to Home Screen.',
   ].filter(Boolean);

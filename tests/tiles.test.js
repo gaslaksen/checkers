@@ -1,4 +1,4 @@
-// Special tiles: teleport pads, traps and mystery boxes that turn up during
+// Special tiles: teleport pads and glue traps that turn up during
 // a game, glow for a turn first, then do their thing, and the bot and every
 // copy of the game keep track of them.
 
@@ -112,20 +112,8 @@ module.exports = {
     assert(!game.legalMoves().some((m) => `${m.from}` === '3,4'), 'stuck on red’s turn');
   },
 
-  'a mystery box offers a power-up'() {
-    const game = withTile(emptyGame(), 'box', [4, 3]);
-    put(game, 5, 2, RED);
-    put(game, 0, 1, BLACK);
-    game.turn = RED;
-    const result = step(game, [5, 2], [4, 3]);
-    assert.strictEqual(result.tile.kind, 'box');
-    const offer = game.pendingReward(RED);
-    assert(offer && offer.options.length === 2, 'a choice of two');
-    assert.strictEqual(game.tiles.length, 0, 'the box is used up');
-  },
-
   'tiles go with the game: copies, saves, and an older save without them'() {
-    const game = withTile(new CheckersGame(), 'box', [4, 1]);
+    const game = withTile(new CheckersGame(), 'trap', [4, 1]);
     const copy = game.clone();
     copy.tiles[0].at[0] = 0;
     assert.strictEqual(game.tiles[0].at[0], 4, 'a copy can’t change the original');

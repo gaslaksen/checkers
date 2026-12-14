@@ -84,12 +84,12 @@ const shapeMask = (shape) => {
 // Special tiles that turn up during a game (when tilesOn is set):
 // - teleport: two linked pads; a piece that ends its move on one warps to
 //   the other, if it's free.
-// - trap: holds the piece that lands on it through its owner's next turn.
-// - box: a mystery box, worth a power-up choice to whoever lands on it.
+// - trap: a patch of glue that holds the piece that lands in it through its
+//   owner's next turn.
 // A new tile glows for a turn (armed: false) before it does anything, so
 // nobody walks onto one they couldn't see coming. Counted in turns, one
 // player's each.
-const TILE_KINDS = ['teleport', 'trap', 'box'];
+const TILE_KINDS = ['teleport', 'trap'];
 const TILE_FIRST = 6; // turns before the first one
 const TILE_EVERY = 6; // turns between new ones
 const TILE_LIFE = 12; // turns a tile lasts once it's working
@@ -680,10 +680,6 @@ class CheckersGame {
       piece.stuck = piece.color === this.turn ? 2 : 1;
       piece.frozen = true;
       this.tiles = this.tiles.filter((t) => t !== tile); // a trap springs once
-    } else if (tile.kind === 'box') {
-      const roll = this.rng();
-      this.offer(piece.color, roll < 0.6 ? 'common' : roll < 0.9 ? 'rare' : 'epic');
-      this.tiles = this.tiles.filter((t) => t !== tile);
     }
     this.lastTile = event;
     return event;
