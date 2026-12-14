@@ -19,7 +19,7 @@
 const ADMOB_UNITS = {
   interstitial: 'ca-app-pub-7601067842380449/6998728893', // "Between games"
   rewarded: 'ca-app-pub-7601067842380449/7186431151', // "Reroll"
-  review: null, // "Game review": not made yet
+  review: 'ca-app-pub-7601067842380449/3981296273', // "Game review"
 };
 const ADMOB_TEST_UNITS = {
   interstitial: 'ca-app-pub-3940256099942544/4411468910',
