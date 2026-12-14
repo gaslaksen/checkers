@@ -574,56 +574,41 @@ a.menu-back {
 @keyframes tile-warn { 50% { opacity: 0.3; } }
 @keyframes tile-fade { 50% { opacity: 0.45; } }
 
-/* Teleport pad: a little blue black hole. A thin, flat accretion disk
-   spins round it (the back half behind the hole, the front half across
-   it), the hole is black with a bright rim, and the disk's light bends up
-   over the top. A second pair spins the other way, to tell them apart. */
+/* Teleport pad: the mouth of a wormhole, seen face on. A ring of light
+   blue swirls round the edge, and the middle is pure black. A second pair
+   swirls the other way, to tell them apart. */
 @property --swirl {
   syntax: "<angle>";
   inherits: false;
   initial-value: 0deg;
 }
 .tile-teleport::before {
-  /* the glow of the disk's far side, bent up and over the hole */
-  inset: 18%;
-  border-radius: 50%;
-  background: radial-gradient(circle, transparent 52%, rgba(150, 210, 255, 0.9) 58%,
-    rgba(47, 123, 255, 0.55) 66%, transparent 76%);
-  -webkit-mask: linear-gradient(#000 45%, transparent 60%);
-  mask: linear-gradient(#000 45%, transparent 60%);
-  filter: blur(0.6px);
+  /* a soft blue halo round the mouth */
+  inset: 8%;
+  background: radial-gradient(circle, transparent 55%, rgba(120, 200, 255, 0.45) 64%, transparent 74%);
 }
-.bh-disk {
+.wh-ring {
   position: absolute;
-  left: 2%;
-  right: 2%;
-  top: 38%;
-  height: 24%;
+  inset: 14%;
   border-radius: 50%;
-  background: conic-gradient(from var(--swirl), #e8f6ff, #5ab0ff 15%, #1e5bff 30%, #9fd4ff 45%,
-    #ffffff 55%, #3d8bff 70%, #0d3fd1 85%, #e8f6ff);
-  -webkit-mask: radial-gradient(ellipse, transparent 30%, #000 42%, #000 68%, transparent 71%);
-  mask: radial-gradient(ellipse, transparent 30%, #000 42%, #000 68%, transparent 71%);
-  filter: drop-shadow(0 0 4px #3d8bff);
-  transform: rotate(-10deg);
-  animation: disk-swirl 1.4s linear infinite;
+  background: conic-gradient(from var(--swirl), #dff3ff, #8fd0ff 20%, #c8ebff 35%, #6fbfff 55%,
+    #ffffff 70%, #9ad8ff 85%, #dff3ff);
+  -webkit-mask: radial-gradient(circle, transparent 54%, #000 60%, #000 96%, transparent 100%);
+  mask: radial-gradient(circle, transparent 54%, #000 60%, #000 96%, transparent 100%);
+  filter: drop-shadow(0 0 3px #7cc8ff);
+  animation: wh-swirl 2.2s linear infinite;
 }
-/* The near half of the disk, across the front of the hole. */
-.bh-disk.front {
-  z-index: 2;
-  clip-path: inset(50% 0 0 0);
-}
-.bh-hole {
+.wh-hole {
   position: relative;
-  z-index: 1;
-  width: 34%;
-  height: 34%;
+  width: 44%;
+  height: 44%;
   border-radius: 50%;
-  background: radial-gradient(circle, #000 62%, #02040c 70%);
-  box-shadow: 0 0 0 1.5px rgba(190, 228, 255, 0.95), 0 0 6px 1px #3d8bff, 0 0 14px #1e5bff;
+  background: #000;
+  /* a faint blue edge falling away into the dark */
+  box-shadow: inset 0 0 4px 1px rgba(120, 200, 255, 0.55), 0 0 0 1px rgba(200, 236, 255, 0.6);
 }
-.tile-teleport.pair-b .bh-disk { animation-direction: reverse; }
-@keyframes disk-swirl { to { --swirl: 360deg; } }
+.tile-teleport.pair-b .wh-ring { animation-direction: reverse; }
+@keyframes wh-swirl { to { --swirl: 360deg; } }
 
 /* Glue: a white splat, flicked droplets round it, and a little shine. */
 .tile-trap::before {
@@ -674,7 +659,7 @@ a.menu-back {
 
 /* With Power-Up Effects off, the tiles keep still too. */
 body.effects-off .tile::before,
-body.effects-off .tile .bh-disk { animation: none !important; }
+body.effects-off .tile .wh-ring { animation: none !important; }
 
 /* ---------- Power-up effects ----------
    Spells drawn over the board when a power-up is used: a rune circle in the

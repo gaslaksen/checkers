@@ -1384,7 +1384,7 @@
 
   // ---------- Special tiles ----------
 
-  // Teleport pads (little blue black holes) and glue traps, drawn under the
+  // Teleport pads (wormhole mouths) and glue traps, drawn under the
   // pieces (see landOn in game.js for what each does). A new one glows for a
   // turn before it works.
   const tilesEl = document.getElementById('tiles');
@@ -1399,10 +1399,9 @@
       if (!el) {
         el = document.createElement('div');
         el.className = `tile tile-${tile.kind}`;
-        // A black hole is three layers: the back of its disk, the hole, and
-        // the front of the disk passing in front of it.
+        // A wormhole is a swirling light blue ring round a black middle.
         el.innerHTML = tile.kind === 'teleport'
-          ? '<span class="bh-disk"></span><span class="bh-hole"></span><span class="bh-disk front"></span>'
+          ? '<span class="wh-ring"></span><span class="wh-hole"></span>'
           : '<span class="tile-core"></span>';
         tilesEl.appendChild(el);
         tileEls.set(tile.id, el);

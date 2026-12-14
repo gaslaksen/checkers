@@ -123,8 +123,8 @@ stops them. The website has no ads.
 Every few turns a tile turns up on a random empty square (`tickTiles` in
 game.js), at most three at a time, each lasting about six rounds:
 
-- **Teleport pads** come in linked pairs, drawn as little blue black holes
-  with spinning accretion disks: a piece that ends its move on one warps to
+- **Teleport pads** come in linked pairs, drawn as wormhole mouths, a
+  swirling light blue ring round a black middle: a piece that ends its move on one warps to
   the other, if it's free, with the Swap power-up's animation.
 - **Glue**, a white splat, holds the piece that lands in it through its
   owner's next turn.
