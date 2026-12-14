@@ -1874,12 +1874,15 @@
   const reviewPlayBtn = document.getElementById('review-play');
   const reviewLines = document.getElementById('review-lines');
   const REVIEW_STEP_MS = 900; // an ordinary turn
-  const REVIEW_THINK_MS = 450; // how long the bot spends on each move
-  // Hundredths of a piece given away, for each kind of slip.
+  // How long the bot thinks about each move: longer in the background, where
+  // the replay doesn't wait on it, than on the page itself.
+  const REVIEW_THINK_MS = { worker: 1500, page: 450 };
+  // How much of your chance of winning a slip throws away (see
+  // Bot.winChance): from a piece or so in a close game, down to a nudge.
   const SLIPS = [
-    { min: 200, kind: 'blunder', name: 'Blunder' },
-    { min: 90, kind: 'mistake', name: 'Mistake' },
-    { min: 45, kind: 'inaccuracy', name: 'Inaccuracy' },
+    { min: 0.22, kind: 'blunder', name: 'Blunder' },
+    { min: 0.12, kind: 'mistake', name: 'Mistake' },
+    { min: 0.06, kind: 'inaccuracy', name: 'Inaccuracy' },
   ];
 
   // The turn being played, started on its first step.
@@ -1915,7 +1918,7 @@
       notes: [], // per turn: a verdict, or null for a fine move
       at: -1,
       playing: true,
-      timer: null,
+      timers: [],
       waiting: null, // a turn whose verdict hasn't come back yet
     };
     hideResult();
@@ -1945,7 +1948,7 @@
       const after = new CheckersGame();
       after.restore(r.turns[i].after);
       game.restore(game.snapshot()); // keep the board size the game's own
-      judged(i, Bot.reviewTurn(before, after, { timeLimit: REVIEW_THINK_MS }));
+      judged(i, Bot.reviewTurn(before, after, { timeLimit: REVIEW_THINK_MS.page }));
       setTimeout(() => onPage(rest), 30);
     };
     let worker = null;
@@ -1970,22 +1973,27 @@
     };
     for (const i of jobs) {
       const { before, after } = r.turns[i];
-      worker.postMessage({ id: i, before, after, timeLimit: REVIEW_THINK_MS });
+      worker.postMessage({ id: i, before, after, timeLimit: REVIEW_THINK_MS.worker });
     }
   }
 
   // The bot's view of one turn, in words.
   function verdict(turn, result) {
     if (!result) return null;
-    const lost = result.bestScore - result.playedScore;
-    const slip = SLIPS.find((s) => lost >= s.min);
+    const { bestChance, playedChance } = result;
+    let slip = SLIPS.find((x) => bestChance - playedChance >= x.min);
     if (!slip) return null;
     const played = turn.hops.filter((h) => h.capture).length;
     const n = result.bestCaptures;
     let why;
-    if (result.bestScore >= Bot.WIN / 2 && result.playedScore < Bot.WIN / 2) {
+    if (bestChance === 1 && result.playedScore >= 100) {
+      // Still a piece or more ahead, just not winning as fast: worth a
+      // mention, no more.
+      slip = SLIPS[SLIPS.length - 1];
+      why = 'There was a quicker way to win.';
+    } else if (bestChance === 1) {
       why = 'You had a way to win from here.';
-    } else if (result.playedScore <= -Bot.WIN / 2) {
+    } else if (playedChance === 0) {
       why = 'This let the other side force a win.';
     } else if (n > played) {
       why = n === 1 ? 'You could have jumped a piece.' : `You could have jumped ${n} pieces.`;
@@ -1999,11 +2007,25 @@
     return { ...slip, why, best: result.best };
   }
 
-  // Shows turn `i`: the board before it, then the move being made.
+  // Timers belonging to the replay, so going to another move stops them.
+  function later(r, ms, fn) {
+    r.timers.push(setTimeout(() => {
+      if (review === r) fn();
+    }, ms));
+  }
+  function stopTimers(r) {
+    r.timers.forEach(clearTimeout);
+    r.timers = [];
+  }
+
+  // Shows turn `i`: the board before it, then the move being made. At a
+  // slip it slows down: your move with a red arrow, then the board goes back
+  // and the better move plays out, power-up and all, with a green arrow
+  // (yellow where it jumps). Then it waits for you.
   function reviewStep(i) {
     const r = review;
     if (!r) return;
-    clearTimeout(r.timer);
+    stopTimers(r);
     if (i >= r.turns.length) {
       reviewSummary();
       return;
@@ -2020,19 +2042,49 @@
     gameEl.classList.toggle('slow-moves', !!note);
     showPosition(turn.before);
     captionFor(turn, null);
-    r.timer = setTimeout(() => {
-      if (review !== r) return;
+    later(r, note ? 900 : 300, () => {
       showPosition(turn.after, pathOf(turn));
       if (turn.action) abilityEffect(turn.action);
-      if (note) {
-        // A slip: stop here and show what would have been better.
-        drawArrows(turn, note.best);
-        captionFor(turn, note);
-        setPlaying(false);
+      if (!note) {
+        if (r.playing) later(r, REVIEW_STEP_MS, () => reviewStep(r.at + 1));
         return;
       }
-      if (r.playing) r.timer = setTimeout(() => reviewStep(r.at + 1), REVIEW_STEP_MS);
-    }, note ? 900 : 300);
+      setPlaying(false);
+      drawPath(pathOf(turn), 'played');
+      captionFor(turn, note, 'played');
+      later(r, 2200, () => showBetter(r, turn, note));
+    });
+  }
+
+  // Plays the better move from the board as it was before yours.
+  function showBetter(r, turn, note) {
+    const { action, hops } = note.best;
+    showPosition(turn.before);
+    captionFor(turn, note, 'better');
+    let at = 600;
+    if (action) {
+      later(r, at, () => {
+        game.useAbility(action);
+        render();
+        abilityEffect(action);
+        if (action.dest && !hops.length) drawPath([action.select, action.dest], 'better');
+        else drawRing(action.dest || action.select, 'better');
+      });
+      at += 1000;
+    }
+    if (!hops.length) return;
+    later(r, at, () => {
+      const path = [hops[0].from, ...hops.map((h) => h.to)];
+      drawPath(path, hops.some((h) => h.capture) ? 'jump' : 'better');
+      for (const h of hops) if (h.capture) drawRing(h.capture, 'jump');
+    });
+    hops.forEach((hop, k) => {
+      later(r, at + 500 + k * 550, () => {
+        game.move(hop);
+        lastPath = [hops[0].from, ...hops.slice(0, k + 1).map((h) => h.to)];
+        render();
+      });
+    });
   }
 
   function showPosition(state, path = []) {
@@ -2050,38 +2102,42 @@
     return [];
   }
 
-  function captionFor(turn, note) {
+  // phase: 'played' while your move shows, 'better' while the better one does.
+  function captionFor(turn, note, phase = 'played') {
     const r = review;
     const who = mode === 'local' ? label(turn.color) : isHuman(turn.color) ? 'You' : botName();
-    const count = `Move ${r.at + 1} of ${r.turns.length} · ${who}`;
+    const count = `<span class="review-count">Move ${r.at + 1} of ${r.turns.length} · ${who}</span>`;
     if (!note) {
-      reviewCaption.innerHTML = `<span class="review-count">${count}</span>`;
+      reviewCaption.innerHTML = count;
     } else if (typeof note === 'string') {
-      reviewCaption.innerHTML = `<span class="review-count">${count}</span>${note}`;
+      reviewCaption.innerHTML = count + note;
     } else {
-      reviewCaption.innerHTML = `<span class="review-count">${count}</span>
-        <b class="${note.kind}">${note.name}</b> ${note.why}
-        <span class="review-key"><i class="played"></i> your move <i class="better"></i> better</span>`;
+      const jump = note.best.hops.some((h) => h.capture);
+      const key = phase === 'played'
+        ? '<i class="played"></i> your move'
+        : `<i class="${jump ? 'jump' : 'better'}"></i> a better move${jump ? ' (a jump)' : ''}`;
+      reviewCaption.innerHTML = `${count}<b class="${note.kind}">${note.name}</b> ${note.why}
+        <span class="review-key">${key}</span>`;
     }
   }
 
-  function drawArrows(turn, best) {
-    const line = (path, kind) => {
-      if (!path.length) return '';
-      const points = path.map((sq) => centre(sq).join(',')).join(' ');
-      if (path.length === 1) {
-        const [x, y] = centre(path[0]);
-        return `<circle cx="${x}" cy="${y}" r="${38 / SIZE}" class="${kind}" />`;
-      }
-      return `<polyline points="${points}" class="${kind}" marker-end="url(#head-${kind})" />`;
-    };
-    const bestPath = pathOf({ action: best.action, hops: best.hops });
-    // An ability used before the move gets a ring where it was aimed.
-    const ring = (action, kind) => (action && best.hops.length && !action.dest
-      ? `<circle cx="${centre(action.select)[0]}" cy="${centre(action.select)[1]}" r="${38 / SIZE}" class="${kind}" />`
-      : '');
-    reviewLines.innerHTML = line(pathOf(turn), 'played') + line(bestPath, 'better')
-      + ring(best.action, 'better');
+  // An arrow along a path of squares: 'played' (red), 'better' (green) or
+  // 'jump' (yellow).
+  function drawPath(path, kind) {
+    if (path.length < 2) {
+      if (path.length) drawRing(path[0], kind);
+      return;
+    }
+    const points = path.map((sq) => centre(sq).join(',')).join(' ');
+    reviewLines.insertAdjacentHTML('beforeend',
+      `<polyline points="${points}" class="${kind}" marker-end="url(#head-${kind})" />`);
+  }
+
+  // A ring on one square: where a power-up was aimed, or a piece jumped.
+  function drawRing(square, kind) {
+    const [x, y] = centre(square);
+    reviewLines.insertAdjacentHTML('beforeend',
+      `<circle cx="${x}" cy="${y}" r="${38 / SIZE}" class="${kind}" />`);
   }
 
   function clearArrows() {
@@ -2090,7 +2146,7 @@
 
   function reviewSummary() {
     const r = review;
-    clearTimeout(r.timer);
+    stopTimers(r);
     showPosition(r.final);
     gameEl.classList.remove('slow-moves');
     const counts = {};
@@ -2114,7 +2170,7 @@
   reviewPlayBtn.addEventListener('click', () => {
     if (!review) return;
     if (review.playing) {
-      clearTimeout(review.timer);
+      stopTimers(review);
       setPlaying(false);
       return;
     }
@@ -2141,7 +2197,7 @@
     const r = review;
     if (!r) return;
     review = null;
-    clearTimeout(r.timer);
+    stopTimers(r);
     r.worker?.terminate();
     reviewBar.hidden = true;
     gameEl.classList.remove('reviewing', 'slow-moves');

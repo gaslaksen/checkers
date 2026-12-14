@@ -358,22 +358,31 @@ const Bot = (() => {
 
   // ---------- Reviewing a finished game ----------
 
-  // How good a turn was: what the best turn from `before` would have
-  // scored, against what the turn actually played (ending in `after`)
-  // scores, searched the same way, as deep as `timeLimit` allows. Scores are
-  // in hundredths of a piece. Returns null when there was only one choice.
-  //   { best: { action, hops }, bestScore, playedScore, depth,
-  //     bestCaptures, threatened }
+  // How likely a score is to end in a win for the side it's scored for,
+  // from 0 to 1: even is a half, a piece up about two thirds, a forced win
+  // certain. A slip is judged by how much of that it throws away, so giving
+  // up a piece matters in a close game and hardly at all in one already won.
+  function winChance(score) {
+    if (score >= WIN / 2) return 1;
+    if (score <= -WIN / 2) return 0;
+    return 1 / (1 + Math.exp(-score / 200));
+  }
+
+  // How good a turn was: the best turn from `before`, against the turn
+  // actually played (ending in `after`), searched the same way, as deep as
+  // `timeLimit` allows. Returns null when there was only one choice.
+  //   { best: { action, hops }, bestScore, playedScore, bestChance,
+  //     playedChance, depth, bestCaptures, threatened }
   // threatened is whether the other side can jump something straight after.
-  function reviewTurn(before, after, { timeLimit = 400, maxDepth = 4 } = {}) {
-    const options = rootOptions(before, true);
+  function reviewTurn(before, after, { timeLimit = 1200, maxDepth = 7 } = {}) {
+    let options = rootOptions(before, true);
     if (options.length < 2) return null;
     let result = null;
     deadline = Date.now() + timeLimit;
     try {
       for (let depth = 1; depth <= maxDepth; depth++) {
-        const scored = scoreOptions(before, options, depth, 0);
-        const best = scored.reduce((a, b) => (b.score > a.score ? b : a));
+        const scored = scoreOptions(before, options, depth, 0).sort((a, b) => b.score - a.score);
+        const [best] = scored;
         const played = scoreFor(before, after, depth - 1, -Infinity, Infinity);
         result = {
           best: { action: best.action, hops: best.hops },
@@ -381,7 +390,18 @@ const Bot = (() => {
           playedScore: Math.min(played, best.score),
           depth,
         };
+        // As the bot does: after a shallow look, only the most promising
+        // turns are searched deeper.
+        options = depth >= 2 && scored.length > ROOT_KEEP ? scored.slice(0, ROOT_KEEP) : scored;
         if (Math.abs(best.score) >= WIN) break; // a forced win or loss either way
+      }
+      // A quick forced win was found. The turn played may win too, just more
+      // slowly, so it gets a few more turns of looking ahead to show it.
+      if (result && result.bestScore >= WIN && result.playedScore < WIN / 2) {
+        for (let depth = result.depth + 1; depth <= result.depth + 4; depth++) {
+          result.playedScore = Math.min(scoreFor(before, after, depth - 1, -Infinity, Infinity), result.bestScore);
+          if (result.playedScore >= WIN / 2) break;
+        }
       }
     } catch (e) {
       if (e !== TIMEOUT) throw e;
@@ -389,13 +409,15 @@ const Bot = (() => {
       deadline = Infinity;
     }
     if (!result) return null;
+    result.bestChance = winChance(result.bestScore);
+    result.playedChance = winChance(result.playedScore);
     result.bestCaptures = captureCount(result.best.hops);
     result.threatened = !after.over && after.turn !== before.turn
       && after.legalMoves().some((m) => m.capture);
     return result;
   }
 
-  return { chooseTurn, chooseReward, reviewTurn, LEVELS, WIN };
+  return { chooseTurn, chooseReward, reviewTurn, winChance, LEVELS, WIN };
 })();
 
 if (typeof module !== 'undefined') module.exports = { Bot };

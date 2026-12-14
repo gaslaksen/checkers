@@ -1734,6 +1734,7 @@ body.effects-off .slot[data-ability]::after { animation: none !important; }
 }
 .review-key i.played { background: #ff5b4f; }
 .review-key i.better { background: #45d97a; }
+.review-key i.jump { background: #ffd23f; }
 .review-controls { display: flex; justify-content: center; gap: 8px; }
 .review-controls button { min-width: 48px; padding: 8px 12px; font-size: 1rem; }
 .review-controls .review-exit { margin-left: 8px; font-weight: 700; }
@@ -1765,9 +1766,11 @@ body.effects-off .slot[data-ability]::after { animation: none !important; }
   animation: arrow-in 400ms ease-out both;
 }
 .review-arrows .played { stroke: rgba(255, 91, 79, 0.92); }
-.review-arrows .better { stroke: rgba(69, 217, 122, 0.95); animation-delay: 350ms; }
+.review-arrows .better { stroke: rgba(69, 217, 122, 0.95); }
+.review-arrows .jump { stroke: rgba(255, 210, 63, 0.97); }
 .review-arrows .head.played { fill: #ff5b4f; stroke: none; }
 .review-arrows .head.better { fill: #45d97a; stroke: none; }
+.review-arrows .head.jump { fill: #ffd23f; stroke: none; }
 @keyframes arrow-in { from { opacity: 0; } }
 
 /* ---------- Notices ---------- */

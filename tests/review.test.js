@@ -53,6 +53,55 @@ module.exports = {
     assert.strictEqual(result.threatened, true);
   },
 
+  'already winning: a slower win is no blunder'() {
+    // Two red kings against one black piece, which red can take at once.
+    const game = emptyGame();
+    put(game, 4, 3, RED, { king: true });
+    put(game, 7, 0, RED, { king: true });
+    put(game, 3, 2, BLACK);
+    game.turn = RED;
+    const slow = game.legalMoves().find((m) => !m.capture && `${m.from}` === '7,0');
+    const result = review(game, slow);
+    assert.strictEqual(result.bestChance, 1, 'taking it wins at once');
+    assert(result.playedScore >= 100, `still a piece or more ahead: ${result.playedScore}`);
+  },
+
+  'winning chances: even is a half, a piece up is better, a forced win certain'() {
+    assert.strictEqual(Bot.winChance(0), 0.5);
+    assert(Bot.winChance(100) > 0.6 && Bot.winChance(100) < 0.7);
+    assert.strictEqual(Bot.winChance(Bot.WIN + 3), 1);
+    assert.strictEqual(Bot.winChance(-Bot.WIN), 0);
+  },
+
+  'the better move, power-up and all, can be played out on the board'() {
+    // Positions mid-game, with power-ups in hand on both sides.
+    for (let round = 0; round < 12; round++) {
+      const game = new CheckersGame();
+      for (let ply = 0; ply < 10 + round * 2 && !game.over; ply++) {
+        const moves = game.legalMoves();
+        if (!moves.length) break;
+        game.move(moves[(ply * 7 + round) % moves.length]);
+        for (const color of [RED, BLACK]) {
+          // Take the first on offer, or turn it down when that tier is full.
+          while (game.pendingReward(color)) {
+            if (!game.chooseReward(color, game.pendingReward(color).options[0])) game.chooseReward(color, null);
+          }
+        }
+      }
+      if (game.over) continue;
+      for (const id of ['push', 'swap', 'freeze', 'crown']) game.inventory[game.turn][id] = 1;
+      const after = game.clone();
+      const [anyMove] = after.legalMoves();
+      if (!anyMove) continue;
+      after.move(anyMove);
+      const result = Bot.reviewTurn(game, after, { timeLimit: 150 });
+      if (!result) continue;
+      const replay = game.clone();
+      if (result.best.action) assert(replay.useAbility(result.best.action), 'the power-up is legal');
+      for (const hop of result.best.hops) assert(replay.move(hop), 'each hop is legal');
+    }
+  },
+
   'only one thing to do: nothing to judge'() {
     const game = emptyGame();
     put(game, 7, 0, RED);

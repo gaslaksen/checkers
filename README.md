@@ -122,12 +122,16 @@ stops them. The website has no ads.
 
 After a game against the bot or on one device, **Review Game** on the
 result screen replays it. The bot judges every move the players on this
-device made (`Bot.reviewTurn`: the best turn available, searched as deep as
-a short time allows, against the turn actually played), in a worker
-(`review-worker.js`) so the replay doesn't stutter. The replay plays itself,
-and at each inaccuracy, mistake or blunder it slows down, shows the move
-made in red and a better one in green with a line on what went wrong, and
-waits. In the app it costs watching an ad; on the website it's free.
+device made (`Bot.reviewTurn`: the best turn available against the turn
+actually played, searched for about a second and a half each, up to seven
+turns ahead), in a worker (`review-worker.js`) so the replay doesn't
+stutter. A slip is measured by how much of your chance of winning it throws
+away (`Bot.winChance`), so a lost piece matters in a close game and hardly
+at all in one already won. At each inaccuracy, mistake or blunder the replay
+slows down: your move with a red arrow, then the board goes back and the
+better move plays out, power-up and all, with a green arrow (yellow for a
+jump, with a ring on each piece it takes). Then it waits. In the app it
+costs watching an ad; on the website it's free.
 
 ### Rerolls
 
