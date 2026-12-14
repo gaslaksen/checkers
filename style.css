@@ -538,6 +538,97 @@ a.menu-back {
   box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.75);
 }
 
+/* ---------- Special tiles ----------
+   Under the pieces. A new tile glows faintly for a turn (.warming) before it
+   works, and flickers when it's about to go (.fading). */
+.tiles {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.tile {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% / var(--n, 8));
+  height: calc(100% / var(--n, 8));
+  display: grid;
+  place-items: center;
+  container-type: size;
+  transition: opacity 400ms ease;
+  animation: tile-in 500ms ease-out both;
+}
+.tile::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+}
+.tile-icon { position: relative; font-size: 48cqw; line-height: 1; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
+.tile.warming { opacity: 0.45; }
+.tile.warming::before { animation: tile-warn 900ms ease-in-out infinite; }
+.tile.fading { animation: tile-fade 700ms steps(2, end) infinite; }
+.tile.gone { opacity: 0; }
+@keyframes tile-in { from { opacity: 0; transform: scale(0.3); } }
+@keyframes tile-warn { 50% { opacity: 0.3; } }
+@keyframes tile-fade { 50% { opacity: 0.45; } }
+
+/* Teleport pad: a swirling portal. Each pair has its own colour. */
+.tile-teleport { --pad: #a26bff; }
+.tile-teleport.pair-b { --pad: #36c6ff; }
+.tile-teleport::before {
+  background: conic-gradient(var(--pad), transparent 30%, var(--pad) 50%, transparent 80%, var(--pad));
+  -webkit-mask: radial-gradient(circle, transparent 30%, #000 34%, #000 66%, transparent 70%);
+  mask: radial-gradient(circle, transparent 30%, #000 34%, #000 66%, transparent 70%);
+  filter: drop-shadow(0 0 6px var(--pad));
+  animation: pad-spin 2.4s linear infinite;
+}
+.tile-teleport::after {
+  content: "";
+  position: absolute;
+  inset: 30%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff, var(--pad) 60%, transparent 70%);
+  opacity: 0.7;
+}
+@keyframes pad-spin { to { transform: rotate(360deg); } }
+
+/* Trap: jaws, in red, closing a little now and then. */
+.tile-trap::before {
+  border: 3px dashed rgba(255, 91, 79, 0.9);
+  box-shadow: 0 0 8px rgba(255, 91, 79, 0.6), inset 0 0 8px rgba(255, 91, 79, 0.4);
+  animation: trap-tense 2s ease-in-out infinite;
+}
+@keyframes trap-tense { 50% { transform: scale(0.9) rotate(8deg); } }
+
+/* Mystery box: a gift bobbing in a golden glow. */
+.tile-box::before {
+  background: radial-gradient(circle, rgba(244, 207, 94, 0.55), transparent 70%);
+  animation: box-glow 1.6s ease-in-out infinite;
+}
+.tile-box .tile-icon { animation: box-bob 1.6s ease-in-out infinite; }
+@keyframes box-glow { 50% { transform: scale(1.15); opacity: 0.7; } }
+@keyframes box-bob { 50% { transform: translateY(-8%) rotate(-6deg); } }
+
+/* A piece caught in a trap, until it can move again. */
+.piece.trapped .disc::after {
+  content: "🪤";
+  position: absolute;
+  right: -10%;
+  bottom: -10%;
+  font-size: 42cqw;
+  line-height: 1;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+}
+.piece.trapped .disc { box-shadow: 0 0 0 3px rgba(255, 91, 79, 0.85), 0 4px 0 rgba(0, 0, 0, 0.4); }
+
+.fx-cell.trap { color: #ff5b4f; }
+
+/* With Power-Up Effects off, the tiles keep still too. */
+body.effects-off .tile::before,
+body.effects-off .tile .tile-icon { animation: none !important; }
+
 /* ---------- Power-up effects ----------
    Spells drawn over the board when a power-up is used: a rune circle in the
    power-up's tier colour, then its own flourish. Each piece of an effect is
@@ -1775,15 +1866,27 @@ body.effects-off .slot[data-ability]::after { animation: none !important; }
 
 /* Your Game Center ID in Settings, to copy and send if you're made an admin. */
 .player-id {
-  margin: 0;
-  padding: 4px 8px;
-  border: none;
-  background: none;
-  font-size: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  max-width: min(200px, 45vw);
+  height: 46px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  line-height: 1.2;
   color: var(--muted);
 }
-.player-id code { font-size: 0.75rem; color: var(--text); }
-.player-id small { display: block; }
+.player-id[hidden] { display: none; }
+.player-id code {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.75rem;
+  color: var(--text);
+}
 
 /* ---------- Notices ---------- */
 /* A note that drops in at the top of the screen: a daily reroll, say. */

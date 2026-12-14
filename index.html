@@ -18,6 +18,7 @@
 <body>
   <section id="menu" class="menu">
     <div class="corner-buttons">
+      <button id="player-id" type="button" class="player-id" title="Your Game Center ID: tap to copy" hidden></button>
       <button id="how-to-play" type="button" class="corner-btn" aria-label="How to Play" title="How to Play">❔</button>
       <button id="open-settings" type="button" class="corner-btn" aria-label="Settings" title="Settings">⚙️</button>
     </div>
@@ -78,6 +79,10 @@
         <span>Power-Up Effects</span>
         <span class="switch" aria-hidden="true"></span>
       </button>
+      <button id="toggle-tiles" type="button" class="menu-btn setting-btn" role="switch" aria-checked="true">
+        <span>Special Tiles <small>in bot games</small></span>
+        <span class="switch" aria-hidden="true"></span>
+      </button>
       <button id="toggle-ads" type="button" class="menu-btn setting-btn" role="switch" aria-checked="true" hidden>
         <span>Ads <small>Admin</small></span>
         <span class="switch" aria-hidden="true"></span>
@@ -96,7 +101,6 @@
       </button>
       <p id="shop-status" class="menu-note" aria-live="polite"></p>
       <a id="privacy-policy" class="menu-back" href="#" target="_blank" rel="noopener" hidden>Privacy Policy</a>
-      <button id="player-id" type="button" class="player-id" hidden></button>
       <button type="button" class="menu-back" data-back="main">Back</button>
     </div>
     <div id="menu-multiplayer" class="menu-buttons" hidden>
@@ -205,6 +209,7 @@
     <div id="panel-black" class="panel" data-color="black"></div>
     <div class="board">
       <div id="squares" class="squares"></div>
+      <div id="tiles" class="tiles" aria-hidden="true"></div>
       <div id="pieces" class="pieces"></div>
       <div id="fx" class="fx" aria-hidden="true"></div>
       <svg id="review-arrows" class="review-arrows" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">

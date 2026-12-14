@@ -448,8 +448,10 @@
 
   function showMenuPage(page) {
     for (const [name, el] of Object.entries(menuPages)) el.hidden = name !== page;
-    // The gear is on every menu, except the one it opens.
+    // The gear is on every menu, except the one it opens. On that one, your
+    // Game Center ID takes its place (see renderSettings).
     document.getElementById('open-settings').hidden = page === 'settings';
+    if (page !== 'settings') document.getElementById('player-id').hidden = true;
     // While a search's two checkers circle, the pair above the title steps
     // aside so there aren't four on screen, and so do How to Play and
     // Settings.
@@ -471,6 +473,11 @@
     session++;
     pendingIntent = false;
     game.reset(boardShape);
+    // Special tiles: always in the other modes; in bot games, as Settings says.
+    game.tilesOn = mode !== 'bot' || Store.get('tiles');
+    lastTileSeen = 0;
+    for (const el of tileEls.values()) el.remove();
+    tileEls.clear();
     selected = null;
     activeAbility = null;
     abilityPick = null;
@@ -1353,7 +1360,8 @@
         el.classList.toggle('new-king', newKing(piece, r, c));
         el.classList.toggle('selected', isAt(lifted, r, c));
         el.classList.toggle('shielded', !!piece.shield);
-        el.classList.toggle('frozen', !!piece.frozen);
+        el.classList.toggle('frozen', !!piece.frozen && !piece.stuck);
+        el.classList.toggle('trapped', !!piece.stuck);
       }
     }
 
@@ -1365,11 +1373,98 @@
       setTimeout(() => el.remove(), 300);
     }
 
+    renderTiles();
     renderStatus();
     maybeShowReward();
     renderPanel(RED);
     renderPanel(BLACK);
     celebrateCrownings();
+    tileEvent();
+  }
+
+  // ---------- Special tiles ----------
+
+  // Teleport pads, traps and mystery boxes, drawn under the pieces (see
+  // landOn in game.js for what each does). A new one glows for a turn
+  // before it works.
+  const tilesEl = document.getElementById('tiles');
+  const tileEls = new Map(); // tile id -> element
+  const TILE_ICONS = { teleport: '', trap: '🪤', box: '🎁' };
+
+  function renderTiles() {
+    const seen = new Set();
+    for (const tile of game.tiles || []) {
+      seen.add(tile.id);
+      let el = tileEls.get(tile.id);
+      if (!el) {
+        el = document.createElement('div');
+        el.className = `tile tile-${tile.kind}`;
+        el.innerHTML = `<span class="tile-icon">${TILE_ICONS[tile.kind]}</span>`;
+        tilesEl.appendChild(el);
+        tileEls.set(tile.id, el);
+      }
+      el.style.transform = transformFor(tile.at);
+      el.classList.toggle('warming', !tile.armed);
+      el.classList.toggle('pair-b', tile.kind === 'teleport' && tile.link % 2 === 0);
+      el.classList.toggle('fading', tile.armed && tile.life <= 2); // about to go
+    }
+    for (const [id, el] of tileEls) {
+      if (seen.has(id)) continue;
+      tileEls.delete(id);
+      el.classList.add('gone');
+      setTimeout(() => el.remove(), 400);
+    }
+  }
+
+  // A tile was just set off (on this device or the other one, or in a
+  // replay): its effect, a sound, and a word about it. Played once each, in
+  // the order they happen.
+  let lastTileSeen = 0;
+  function tileEvent() {
+    const event = game.lastTile;
+    const n = event ? event.n : 0;
+    if (n <= lastTileSeen) {
+      lastTileSeen = n; // a replay going back
+      return;
+    }
+    lastTileSeen = n;
+    const who = label(event.color);
+    const say = (text, tier) => { // just here: the other device says its own
+      const buffer = toastBuffer;
+      toastBuffer = null;
+      toast(text, tier);
+      toastBuffer = buffer;
+    };
+    if (event.kind === 'teleport') {
+      Sound.play('abilitySwap');
+      say(`🌀 ${who} teleported!`, 'rare');
+      teleport(elementAt(event.to), event.at, event.to);
+      if (!effectsOff()) {
+        fx(event.at, 'portal', 900, 'rare');
+        fx(event.to, 'portal', 900, 'rare');
+        beam(event.at, event.to);
+      }
+    } else if (event.kind === 'trap') {
+      Sound.play('abilityFreeze');
+      say(`🪤 ${who} stepped in a trap: stuck for a turn`, 'common');
+      animate(elementAt(event.at), [
+        { transform: 'scale(1)' },
+        { transform: 'scale(0.82, 0.9)', offset: 0.3 },
+        { transform: 'scale(1)' },
+      ], { duration: 360, easing: 'ease-out' });
+      if (!effectsOff()) {
+        fx(event.at, 'wave', 800, 'trap');
+        shake(2);
+      }
+    } else if (event.kind === 'box') {
+      Sound.play('rewardRare');
+      say(`🎁 ${who} opened a mystery box!`, 'epic');
+      if (!effectsOff()) {
+        fx(event.at, 'flare', 900, 'gold');
+        burst(event.at, { count: 16, kind: 'star', look: 'gold', size: 40, spread: 1.1 });
+      }
+    }
+    if (event.promoted) celebrateCrownings();
   }
 
   // Reaching the far row gets the same light show as the Crown power-up, a
@@ -1765,6 +1860,7 @@
   const soundToggle = document.getElementById('toggle-sound');
   const effectsToggle = document.getElementById('toggle-effects');
   const adsToggle = document.getElementById('toggle-ads');
+  const tilesToggle = document.getElementById('toggle-tiles');
   const playerIdBtn = document.getElementById('player-id');
   const removeAdsBtn = document.getElementById('remove-ads');
   const restoreBtn = document.getElementById('restore-purchases');
@@ -1776,20 +1872,22 @@
     const from = Object.keys(menuPages).find((name) => !menuPages[name].hidden) || 'main';
     menuPages.settings.querySelector('[data-back]').dataset.back = from;
     shopSays('');
-    renderSettings();
     showMenuPage('settings');
+    renderSettings();
   }
 
   function renderSettings() {
     const on = Store.get('sound');
     soundToggle.setAttribute('aria-checked', String(on));
     effectsToggle.setAttribute('aria-checked', String(Store.get('effects')));
+    tilesToggle.setAttribute('aria-checked', String(Store.get('tiles')));
     adsToggle.hidden = !Ads.isAdmin();
     adsToggle.setAttribute('aria-checked', String(!Store.get('adsOff')));
-    // Your Game Center ID, to send me if you're to be made an admin.
+    // Your Game Center ID, beside How to Play while Settings is open: what
+    // to send if you're to be made an admin.
     const id = GameCenter.id();
-    playerIdBtn.hidden = !id;
-    if (id) playerIdBtn.innerHTML = `Game Center ID <code>${escapeHtml(id)}</code> <small>tap to copy</small>`;
+    playerIdBtn.hidden = !id || menuPages.settings.hidden;
+    if (id) playerIdBtn.innerHTML = `<small>Your ID · tap to copy</small><code>${escapeHtml(id)}</code>`;
     removeAdsBtn.hidden = !Shop.canBuy();
     if (Shop.price()) removeAdsBtn.querySelector('small').textContent = `No more ads between games · ${Shop.price()}`;
     restoreBtn.hidden = !Shop.canRestore();
@@ -1810,6 +1908,13 @@
     Store.set('sound', on);
     Sound.setEnabled(on);
     AdMob?.setMuted(!on);
+    renderSettings();
+  });
+
+  // Special tiles in bot games (the next one: a game under way keeps what
+  // it started with).
+  tilesToggle.addEventListener('click', () => {
+    Store.set('tiles', !Store.get('tiles'));
     renderSettings();
   });
 
@@ -2620,6 +2725,7 @@
     `You can send an emote too — tap the <span class="guide-smiley" role="img" aria-label="smiley face">🙂</span> at the top of the screen.`,
     'Playing online: one of you creates a game and shares the code, the other taps Join Game and types it in — like RNDY.',
     'Want a different board? Tap the two checkers above the title to switch them, and you can choose a board size and shape before each game.',
+    'Special tiles turn up as you play. 🌀 Teleport pads: end a move on one and your piece warps to the other. 🪤 Traps hold a piece through its next turn. 🎁 Mystery boxes give you a power-up. A new tile glows for a turn before it works. In bot games you can switch them off in Settings.',
     // Only the website needs telling how to stay on your phone.
     !IS_APP && 'To keep it on your phone: Android — Install from the menu; iPhone — Share, then Add to Home Screen.',
   ].filter(Boolean);

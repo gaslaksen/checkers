@@ -19,6 +19,7 @@ const Store = (() => {
   const DEFAULTS = {
     sound: true,
     effects: true, // power-up spells and glowing buttons
+    tiles: true, // special tiles in bot games (always on in the others)
     gamesPlayed: 0, // finished games, any mode; ads pace themselves by it
     lastAdAt: 0, // gamesPlayed when the last between-games ad was shown
     removeAds: false, // bought once: no more between-games ads

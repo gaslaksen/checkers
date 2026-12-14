@@ -81,6 +81,20 @@ const shapeMask = (shape) => {
     Array.from({ length: size }, (_, c) => !!fits(r, c, size)));
 };
 
+// Special tiles that turn up during a game (when tilesOn is set):
+// - teleport: two linked pads; a piece that ends its move on one warps to
+//   the other, if it's free.
+// - trap: holds the piece that lands on it through its owner's next turn.
+// - box: a mystery box, worth a power-up choice to whoever lands on it.
+// A new tile glows for a turn (armed: false) before it does anything, so
+// nobody walks onto one they couldn't see coming. Counted in turns, one
+// player's each.
+const TILE_KINDS = ['teleport', 'trap', 'box'];
+const TILE_FIRST = 6; // turns before the first one
+const TILE_EVERY = 6; // turns between new ones
+const TILE_LIFE = 12; // turns a tile lasts once it's working
+const TILE_MAX = 3; // on the board at once (a pair of pads counts as one)
+
 const DIAGONALS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
 
 const inBounds = (r, c) => r >= 0 && r < SIZE && c >= 0 && c < SIZE;
@@ -133,6 +147,10 @@ class CheckersGame {
     this.lost = { [RED]: 0, [BLACK]: 0 }; // captured pieces that Revive can bring back
     this.inventory = { [RED]: emptyInventory(), [BLACK]: emptyInventory() };
     this.pending = { [RED]: [], [BLACK]: [] }; // reward choices waiting to be made
+    this.tilesOn = false; // whether special tiles turn up (see TILE_KINDS)
+    this.tiles = []; // { id, kind, at: [r, c], armed, life, link? }
+    this.tileClock = 0; // turns played, for when the next tile turns up
+    this.lastTile = null; // the last tile set off: { n, kind, color, at, to? }
   }
 
   clone() {
@@ -155,6 +173,13 @@ class CheckersGame {
     g.lost = { ...this.lost };
     g.inventory = { [RED]: { ...this.inventory[RED] }, [BLACK]: { ...this.inventory[BLACK] } };
     g.pending = { [RED]: this.pending[RED].map((o) => ({ ...o })), [BLACK]: this.pending[BLACK].map((o) => ({ ...o })) };
+    g.tilesOn = this.tilesOn;
+    g.tiles = this.tiles.map((t) => ({ ...t, at: [...t.at] }));
+    g.tileClock = this.tileClock;
+    g.lastTile = this.lastTile;
+    // A copy is for looking ahead (the bot, the review), and where a new tile
+    // will turn up can't be known in advance: in a copy, none do.
+    g.noNewTiles = true;
     return g;
   }
 
@@ -177,6 +202,10 @@ class CheckersGame {
       lost: this.lost,
       inventory: this.inventory,
       pending: this.pending,
+      tilesOn: this.tilesOn,
+      tiles: this.tiles,
+      tileClock: this.tileClock,
+      lastTile: this.lastTile,
     }));
   }
 
@@ -185,6 +214,8 @@ class CheckersGame {
     this.shape = SHAPES[this.shape] ? this.shape : 'full';
     SIZE = shapeSize(this.shape);
     this.mask = shapeMask(this.shape); // derived, so it isn't sent
+    // A copy of the game from before there were tiles has none of these.
+    if (!('tiles' in state)) Object.assign(this, { tilesOn: false, tiles: [], tileClock: 0, lastTile: null });
   }
 
   // The game has ended, with a winner or a draw.
@@ -304,16 +335,24 @@ class CheckersGame {
     // unless it was just crowned, which ends the turn.
     const continues = !!captured && !promoted && this.pieceMoves(tr, tc).jumps.length > 0;
     let skipped = null;
-    if (continues) this.chainPiece = [tr, tc];
-    else skipped = this.passTurn();
+    let tile = null;
+    if (continues) {
+      this.chainPiece = [tr, tc];
+    } else {
+      tile = this.landOn(tr, tc); // where the move ends
+      if (tile && tile.promoted) promoted = true;
+      skipped = this.passTurn();
+    }
 
-    return { move: legal, piece, captured, promoted, continues, reward, comeback, skipped };
+    return { move: legal, piece, captured, promoted, continues, reward, comeback, skipped, tile };
   }
 
   // Stop a multi-jump early and hand the turn over. Returns the color whose
   // turn was skipped, if any (see passTurn).
   endTurn() {
-    return this.chainPiece ? this.passTurn() : null;
+    if (!this.chainPiece) return null;
+    this.landOn(...this.chainPiece); // the jumping stopped here
+    return this.passTurn();
   }
 
   // How many abilities of `tier` a player is holding.
@@ -325,7 +364,11 @@ class CheckersGame {
   // pick between, waiting until it's their turn to choose.
   advanceTrack(color) {
     this.track[color]++;
-    const tier = rewardTier(this.track[color]);
+    return this.offer(color, rewardTier(this.track[color]));
+  }
+
+  // Two different abilities of `tier` for `color` to pick between.
+  offer(color, tier) {
     const pool = POOLS[tier];
     const first = Math.floor(this.rng() * pool.length);
     let second = Math.floor(this.rng() * (pool.length - 1));
@@ -541,6 +584,7 @@ class CheckersGame {
     const [sr, sc] = legal.select;
     let piece = this.board[sr][sc];
     let promoted = false;
+    const tiles = []; // special tiles set off by pieces moving
 
     switch (ability) {
       case 'sidestep':
@@ -557,6 +601,7 @@ class CheckersGame {
           promoted = true;
           this.madeProgress = true;
         }
+        tiles.push(this.landOn(dr, dc));
         break;
       }
       case 'swap': {
@@ -568,6 +613,7 @@ class CheckersGame {
           promoted = true;
           this.madeProgress = true;
         }
+        tiles.push(this.landOn(dr, dc), this.landOn(sr, sc));
         break;
       }
       case 'shield':
@@ -585,8 +631,10 @@ class CheckersGame {
         this.board[sr][sc] = piece;
         this.lost[color]--;
         this.madeProgress = true;
+        tiles.push(this.landOn(sr, sc));
         break;
     }
+    if (tiles.some((t) => t && t.promoted)) promoted = true;
 
     let skipped = null;
     if (ABILITIES[ability].kind === 'move') {
@@ -596,7 +644,95 @@ class CheckersGame {
       // Nothing left to move? Then the turn is over.
       if (this.movesFor(color).length === 0) skipped = this.passTurn();
     }
-    return { action: legal, piece, promoted, skipped };
+    return { action: legal, piece, promoted, skipped, tiles: tiles.filter(Boolean) };
+  }
+
+  // ---------- Special tiles ----------
+
+  tileAt(r, c) {
+    return this.tiles.find((t) => t.at[0] === r && t.at[1] === c) || null;
+  }
+
+  // A piece has just ended its move on (r, c). If a working tile is there,
+  // it goes off. Returns what happened, or null:
+  //   { kind, color, at, to?, promoted? }
+  landOn(r, c) {
+    const tile = this.tileAt(r, c);
+    const piece = this.board[r][c];
+    if (!tile || !tile.armed || !piece) return null;
+    const event = { n: (this.lastTile ? this.lastTile.n : 0) + 1, kind: tile.kind, color: piece.color, at: [r, c] };
+
+    if (tile.kind === 'teleport') {
+      const other = this.tiles.find((t) => t.link === tile.link && t !== tile);
+      if (!other || !this.isEmpty(...other.at)) return null; // someone's on the other pad
+      const [tr, tc] = other.at;
+      this.board[r][c] = null;
+      this.board[tr][tc] = piece;
+      event.to = [tr, tc];
+      if (!piece.king && tr === kingRow(piece.color)) {
+        piece.king = true;
+        event.promoted = true;
+        this.madeProgress = true;
+      }
+    } else if (tile.kind === 'trap') {
+      // Through its owner's next turn: if it's their turn now, that's the
+      // one after this.
+      piece.stuck = piece.color === this.turn ? 2 : 1;
+      piece.frozen = true;
+      this.tiles = this.tiles.filter((t) => t !== tile); // a trap springs once
+    } else if (tile.kind === 'box') {
+      const roll = this.rng();
+      this.offer(piece.color, roll < 0.6 ? 'common' : roll < 0.9 ? 'rare' : 'epic');
+      this.tiles = this.tiles.filter((t) => t !== tile);
+    }
+    this.lastTile = event;
+    return event;
+  }
+
+  // Once a turn: tiles that were glowing start working, old ones go, and
+  // now and then a new one turns up.
+  tickTiles() {
+    if (!this.tilesOn) return;
+    this.tileClock++;
+    for (const tile of this.tiles) {
+      if (!tile.armed) tile.armed = true;
+      else tile.life--;
+    }
+    this.tiles = this.tiles.filter((t) => t.life > 0);
+    // Pads go together: one without its partner is no use.
+    this.tiles = this.tiles.filter((t) => t.kind !== 'teleport' || this.tiles.some((o) => o !== t && o.link === t.link));
+    if (this.noNewTiles || this.over) return;
+    const due = this.tileClock >= TILE_FIRST && (this.tileClock - TILE_FIRST) % TILE_EVERY === 0;
+    const groups = new Set(this.tiles.map((t) => t.link ?? t.id)).size;
+    if (due && groups < TILE_MAX) this.spawnTile();
+  }
+
+  // Puts a new tile, still glowing, on a random empty square (two, far
+  // apart, for teleport pads).
+  spawnTile(kind = TILE_KINDS[Math.floor(this.rng() * TILE_KINDS.length)]) {
+    const free = [];
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (isDark(r, c) && this.isEmpty(r, c) && !this.tileAt(r, c)) free.push([r, c]);
+      }
+    }
+    const pick = (list) => list[Math.floor(this.rng() * list.length)];
+    const id = (this.tiles.reduce((n, t) => Math.max(n, t.id), 0)) + 1;
+    const tile = (at, extra = {}) => ({ id: id + (extra.second ? 1 : 0), kind, at, armed: false, life: TILE_LIFE, ...extra });
+    if (!free.length) return null;
+    if (kind === 'teleport') {
+      const a = pick(free);
+      const far = free.filter(([r, c]) => Math.max(Math.abs(r - a[0]), Math.abs(c - a[1])) >= 3);
+      if (!a || !far.length) return null;
+      const b = pick(far);
+      const made = [tile(a, { link: id }), tile(b, { link: id, second: true })];
+      for (const t of made) delete t.second;
+      this.tiles.push(...made);
+      return made;
+    }
+    const made = tile(pick(free));
+    this.tiles.push(made);
+    return [made];
   }
 
   // ---------- Turns ----------
@@ -619,8 +755,17 @@ class CheckersGame {
     this.madeProgress = false;
     this.chainPiece = null;
     this.abilityUsed = false;
-    this.forEachPiece(this.turn, (p) => { p.frozen = false; });
+    // A trapped piece stays stuck until its owner's turn after the trap.
+    this.forEachPiece(this.turn, (p) => {
+      if (p.stuck) {
+        p.stuck--;
+        p.frozen = p.stuck > 0;
+      } else {
+        p.frozen = false;
+      }
+    });
     this.turn = opponent(this.turn);
+    this.tickTiles();
     this.forEachPiece(this.turn, (p) => { p.shield = false; });
 
     if (this.canAct(this.turn)) {
@@ -628,7 +773,7 @@ class CheckersGame {
       return null;
     }
     let frozen = false;
-    this.forEachPiece(this.turn, (p) => { frozen ||= !!p.frozen; });
+    this.forEachPiece(this.turn, (p) => { frozen ||= !!p.frozen || !!p.stuck; });
     if (!frozen) {
       this.winner = opponent(this.turn);
       return null;
@@ -643,7 +788,7 @@ if (typeof module !== 'undefined') {
   module.exports = {
     CheckersGame, RED, BLACK, ABILITIES, ABILITY_IDS, REWARD_TRACK,
     TIER_LIMITS, COMEBACK_EVERY, DRAW_AFTER, SHAPES, SHAPE_IDS, shapeMask,
-    shapeSize, isDark, opponent, rewardTier,
+    shapeSize, isDark, opponent, rewardTier, TILE_KINDS, TILE_FIRST, TILE_EVERY, TILE_LIFE, TILE_MAX,
   };
   // SIZE follows the board in play, so it's read fresh rather than copied.
   Object.defineProperty(module.exports, 'SIZE', { enumerable: true, get: () => SIZE });

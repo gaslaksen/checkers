@@ -118,6 +118,25 @@ The app shows a Google AdMob ad between games (not in the first three
 games, then at most one every three). Remove Ads, a one-time purchase,
 stops them. The website has no ads.
 
+### Special tiles
+
+Every few turns a tile turns up on a random empty square (`tickTiles` in
+game.js), at most three at a time, each lasting about six rounds:
+
+- **Teleport pads** come in linked pairs: a piece that ends its move on one
+  warps to the other, if it's free.
+- **Traps** hold the piece that lands on them through its owner's next turn.
+- **Mystery boxes** give whoever lands on one a power-up choice (usually
+  Common, sometimes Rare, now and then Epic).
+
+A new tile glows for a turn before it works. Only the end of a move sets one
+off, so a piece in the middle of a multi-jump passes over; a piece pushed or
+swapped onto one sets it off too. The tiles are part of the game state, so
+the bot plans around them, online games stay in step, and the review replays
+them. Copies of the game used for looking ahead never grow new tiles, since
+where one turns up can't be known. They're always on in same-device and
+online games; for bot games there's a switch in Settings.
+
 ### Game review
 
 After a game against the bot or on one device, **Review Game** on the
