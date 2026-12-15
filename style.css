@@ -1677,16 +1677,22 @@ body.effects-off .slot[data-ability]::after { animation: none !important; }
    on the dark panels. Brightened, it's a light grey like the other icons. */
 .icon-splitMove { display: inline-block; filter: brightness(2.8); }
 
-/* As far as anyone can tell, an emoji in a sentence. No pointer, and no grey
-   tap highlight on iOS — either one would give it away. */
+/* An emoji in a sentence. No pointer, and no grey
+   tap highlight on iOS. */
 .guide-smiley {
   display: inline-block;
-  padding: 0 2px;
+  padding: 0 4px; /* room to grow when it pulses */
   cursor: inherit;
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
+/* Opened from the menu it's a door, so it slowly grows and shrinks to get
+   tapped. During a game it's just a smiley and keeps still. */
+body:has(#game[hidden]) .guide-smiley {
+  animation: smiley-pulse 1.8s ease-in-out infinite;
+}
+@keyframes smiley-pulse { 50% { transform: scale(1.35); } }
 
 .guide-card .menu-buttons { margin-top: 20px; align-self: center; }
 
